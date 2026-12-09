@@ -100,6 +100,56 @@ def train_xgb(X_train: pd.DataFrame, y_train: pd.Series, scale_pos_weight: float
     return pipe
 
 
+def grouped_repeated_cv(
+    df: pd.DataFrame,
+    train_fn,
+    label_col: str = "is_accident",
+    group_col: str = "video_file",
+    n_splits: int = 5,
+    n_repeats: int = 10,
+) -> Dict[str, object]:
+    """Repeated stratified K-fold CV grouped by source video.
+
+    Each repeat reshuffles the fold assignment; rows sharing `group_col` always
+    land in the same fold, so no video is ever in both the training and the
+    held-out part. The whole Pipeline (preprocessing + model) is refit on every
+    training fold, so scaling/encoding statistics never see held-out data.
+    """
+    from sklearn.model_selection import StratifiedGroupKFold
+    from src.preprocessing import ALL_FEATURE_COLS
+
+    X, y, groups = df[ALL_FEATURE_COLS], df[label_col].values, df[group_col].values
+    rec = {k: [] for k in ["roc_auc", "pr_auc", "accuracy", "precision", "recall", "f1", "train_roc_auc", "train_accuracy"]}
+    for rep in range(n_repeats):
+        cv = StratifiedGroupKFold(n_splits=n_splits, shuffle=True, random_state=rep)
+        for tr, te in cv.split(X, y, groups):
+            assert not set(groups[tr]) & set(groups[te])
+            pipe = train_fn(X.iloc[tr], pd.Series(y[tr]))
+            p_te = pipe.predict_proba(X.iloc[te])[:, 1]
+            p_tr = pipe.predict_proba(X.iloc[tr])[:, 1]
+            yhat = (p_te >= 0.5).astype(int)
+            prec, rec_c, _ = precision_recall_curve(y[te], p_te)
+            rec["roc_auc"].append(roc_auc_score(y[te], p_te))
+            rec["pr_auc"].append(auc(rec_c, prec))
+            rec["accuracy"].append(accuracy_score(y[te], yhat))
+            rec["precision"].append(precision_score(y[te], yhat, zero_division=0))
+            rec["recall"].append(recall_score(y[te], yhat, zero_division=0))
+            rec["f1"].append(f1_score(y[te], yhat, zero_division=0))
+            rec["train_roc_auc"].append(roc_auc_score(y[tr], p_tr))
+            rec["train_accuracy"].append(accuracy_score(y[tr], (p_tr >= 0.5).astype(int)))
+    out: Dict[str, object] = {
+        "scheme": f"{n_repeats}x repeated stratified {n_splits}-fold CV grouped by {group_col}",
+        "n_rows": int(len(df)),
+        "n_groups": int(pd.Series(groups).nunique()),
+        "features": list(ALL_FEATURE_COLS),
+    }
+    for k, v in rec.items():
+        v = np.asarray(v, dtype=float)
+        out[k] = {"mean": float(v.mean()), "std": float(v.std()),
+                  "p2.5": float(np.percentile(v, 2.5)), "p97.5": float(np.percentile(v, 97.5))}
+    return out
+
+
 def evaluate_single_model(name: str, pipe: Pipeline, X_test: pd.DataFrame, y_test: pd.Series) -> Dict[str, float]:
     """Compute headline performance metrics for one pipeline."""
     preds = pipe.predict(X_test)

@@ -24,7 +24,7 @@
    - 2.3 Resolution-Invariant Metric Spatial Projection ($L_{\text{ref}} = 28.0\text{ m}$)
    - 2.4 Calibrated Velocity ($v_{95}$) & Deceleration ($a_{05}$) Formulations
    - 2.5 Bounding Box Intersection-over-Union (IoU) as a Physical Collision Proxy
-   - 2.6 Video-Level Aggregation & The 8-Dimensional Feature Schema
+   - 2.6 Video-Level Aggregation & The 7-Dimensional Feature Schema
 6. [Module 3: Data Preprocessing, Hygiene & Leak-Free Pipeline Design (`src/preprocessing.py`, `src/imbalance.py`)](#module-3-data-preprocessing-hygiene--leak-free-pipeline-design-srcpreprocessingpy-srcimbalancepy)
    - 3.1 Mathematical Data Leakage & The "Split-First, Fit-Inside-Pipeline" Rule
    - 3.2 Feature Scaling: MinMaxScaler vs. StandardScaler vs. Vector Normalization
@@ -108,12 +108,12 @@ flowchart TD
         D --> E["3-Frame Moving Average Trajectory Smoothing (Removes Quantization Jitter)"]
         E --> F["Resolution-Invariant Metric Roadway Projection (L_ref = 28.0 m)"]
         F --> G["Kinematic Derivations: Peak Speed v_95, Decel a_05, Overlap IoU, Trajectory Var"]
-        G --> H["8-Dimensional Feature Vector: [road_type, weather, time_of_day, avg_spd, max_spd, decel, var, iou]"]
+        G --> H["7-Dimensional Feature Vector: [weather, time_of_day, avg_spd, max_spd, decel, var, iou]"]
     end
 
     subgraph STAGE3["Stage 3: Classical Machine Learning Triage Layer"]
         H --> I["Leak-Safe Preprocessor (MinMaxScaler + OneHotEncoder in Pipeline)"]
-        I --> J["XGBoost Triage Classifier (ROC-AUC = 0.8725, Precision = 83.3%)"]
+        I --> J["XGBoost Triage Classifier (ROC-AUC = 0.78 ± 0.08, video-grouped 5-fold CV)"]
         J --> K{"Accident Probability P >= 0.50?"}
     end
 
@@ -121,10 +121,10 @@ flowchart TD
 
     subgraph STAGE4["Stage 4: Deep Verification, Reasoning & Automated CAD Dispatch"]
         K -- "Yes (P >= 0.50)" --> M["Video Keyframe Extraction"]
-        M --> N["ResNet-18 Deep Residual Vision Backbone (Acc = 95.0%, Prec = 100.0%)"]
+        M --> N["ResNet-18 Vision Backbone (unseen videos: Acc = 57.7%, experimental)"]
         N --> O["Grad-CAM Spatial Thermal Overlay (Verifies Crumple Zone Focus)"]
         H --> P["K-Means Kinematic Clustering (k=2, Silhouette=0.631: Moderate vs. Catastrophic)"]
-        P --> Q["Random Forest EMS Response Time Regressor (R² = 0.801, MAE = 1.01 min)"]
+        P --> Q["Random Forest EMS Response Time Regressor (SYNTHETIC data: R² = 0.80, MAE = 1.01 min)"]
         N & P & Q --> R["Multimodal Reasoning Agent / Rule-Based Incident Synthesizer"]
         R --> S{"Severity Tier >= 4 (Life Threat)?"}
         S -- "Yes" --> T["CODE 3 EMERGENCY CAD DISPATCH TICKET CREATED: SQLite DB, First Responders Notified"]
@@ -144,20 +144,20 @@ flowchart TD
 | **Trajectory Smoothing** | 3-frame rolling window filter | Attenuates high-frequency noise in temporal sequences | Eliminates false $-1,800 m/s^2$ deceleration spikes | `src/features.py` -> `engineer_motion_features()` | Noise reduction by factor of 3 |
 | **Metric Roadway Projection** | Scale-invariant coordinate transform | Maps normalized image ratios to physical metric distances | Converts pixel displacements to real meters using $L_{\text{ref}} = 28m$ | `src/features.py` -> `engineer_motion_features()` | Invariant across 480p, 1080p, 9:16 aspect |
 | **MinMaxScaler** | Linear bounded feature scaling | Maps continuous values to compact interval $[0, 1]$ | Scales speeds and decelerations while preserving IoU bounds | `src/preprocessing.py` -> `build_preprocessor()` | Bounds all features without negative distortion |
-| **OneHotEncoder** | Orthogonal binary basis expansion | Maps nominal categorical labels to binary indicator vectors | Encodes `weather`, `road_type`, `time_of_day` | `src/preprocessing.py` -> `build_preprocessor()` | Zero artificial metric bias, handles unseen |
+| **OneHotEncoder** | Orthogonal binary basis expansion | Maps nominal categorical labels to binary indicator vectors | Encodes `weather`, `time_of_day` | `src/preprocessing.py` -> `build_preprocessor()` | Zero artificial metric bias, handles unseen |
 | **SMOTE** | Synthetic minority over-sampling | Interpolates synthetic minority instances along KNN lines | Balances rare catastrophic crashes against normal traffic | `src/imbalance.py` -> `balance_dataset_smote()` | Boosts minority recall to 71.4% - 89.4% |
 | **Data Leakage Isolation** | Pipeline encapsulation pattern | Restricts transformation statistics strictly to training split | Wraps `ColumnTransformer` inside `Pipeline` | `src/preprocessing.py` -> `split_first()` | Guarantees unbiased test evaluation |
-| **XGBoost Classifier** | 2nd-order Taylor series gradient booster | Builds sequential decision trees minimizing residual gradients | Primary fast video kinematic triage model | `src/models.py` -> `train_triage_models()` | **78.57% Acc, 83.33% Prec, 0.8725 ROC-AUC** |
+| **XGBoost Classifier** | 2nd-order Taylor series gradient booster | Builds sequential decision trees minimizing residual gradients | Primary fast video kinematic triage model | `src/models.py` -> `train_triage_models()` | **ROC-AUC 0.78 ± 0.08, Acc 73.5% (video-grouped 5-fold CV)** |
 | **Random Forest Classifier** | Bootstrap bagging ensemble | Averages decorrelated decision trees on random feature splits | Robust baseline kinematic triage model | `src/models.py` -> `train_triage_models()` | 75.0% Precision, 0.8699 ROC-AUC |
 | **Support Vector Machine (SVM)**| Max-margin hyperplane optimizer | Finds separating boundary maximizing geometric margin | Non-linear RBF classification baseline | `src/models.py` -> `train_triage_models()` | 80.0% Precision, 0.8673 ROC-AUC |
 | **K-Means Severity Clustering** | Unsupervised inertia minimizer | Partitions feature space into $K$ spherical clusters | Groups collisions into Moderate (Tier 3) vs Catastrophic (Tier 5) | `src/clustering.py` -> `train_severity_clustering()` | **Silhouette Score = 0.631 ($K=2$)** |
 | **Gaussian Mixture Models (GMM)**| Probabilistic soft clustering via EM | Models data as linear superposition of $K$ Gaussians | Captures coupled roadway velocity distributions | `notebooks/04_clustering.ipynb` | Accommodates non-spherical clusters |
 | **DBSCAN** | Density-based spatial reachability | Identifies arbitrary clusters based on $\epsilon$ and MinPts | Discovers winding highway crash corridors, rejects noise | `notebooks/06_spatial_hotspots.ipynb` | Discovers non-linear geometric corridors |
 | **Principal Component Analysis**| Covariance spectral decomposition | Projects data onto orthogonal axes of maximum variance | Compresses spatial GIS coordinates for Folium mapping | `src/clustering.py` -> `train_spatial_hotspots()` | **100% variance captured in 2 components** |
-| **ResNet-18 Vision Backbone** | Deep residual convolutional network | Learns visual hierarchies using identity skip connections | Visual verification of wreckage from video keyframes | `scripts/train_vision_classifier.py` | **95.0% Test Acc, 100% Prec, 0.944 F1** |
+| **ResNet-18 Vision Backbone** | Deep residual convolutional network | Learns visual hierarchies using identity skip connections | Visual verification of wreckage from video keyframes | `scripts/train_vision_classifier.py` | **57.7% Acc on unseen videos (5-fold video-grouped CV), experimental** |
 | **Grad-CAM** | Gradient-weighted activation mapping | Computes spatial thermal attention of final conv layer | Verifies deep vision focuses on vehicle crumple zones | `src/xai.py` -> `explain_frame_gradcam()` | Validates visual focus for DOT auditors |
 | **SHAP** | Cooperative game-theoretic attribution | Computes fair Shapley marginal values across feature sets | Quantifies exact contribution of speed, decel, and IoU | `src/xai.py` -> `explain_tabular_shap()` | Explains tabular triage decisions to dispatchers|
-| **Random Forest Regressor** | Ensemble regression tree predictor | Predicts continuous target via leaf value averaging | Estimates 911 EMS ambulance arrival response time | `src/regression.py` -> `train_response_time_regressor()`| **$R^2 = 0.801$, MAE = 1.01 minutes** |
+| **Random Forest Regressor** | Ensemble regression tree predictor | Predicts continuous target via leaf value averaging | Estimates 911 EMS ambulance arrival response time | `src/regression.py` -> `train_response_time_regressor()`| **Synthetic data only: $R^2 = 0.80$, MAE = 1.01 min** |
 | **CAD Dispatch Microservice** | SQLite persistent state machine | Issues, tracks, and transitions emergency incident tickets | Generates Code 3 tickets, logs units, persists to DB | `src/dispatch_service.py` -> `create_ticket()` | Atomic DB transactions, sub-second dispatch |
 
 ---
@@ -317,7 +317,7 @@ flowchart LR
     A["Raw Track Centroids (cx, cy)"] --> B["Quantization Jitter Filter (3-Frame Centered Rolling Avg)"]
     B --> C["Resolution-Invariant Metric Roadway Projection (L_ref = 28.0 m)"]
     C --> D["Kinematic Derivations: Speed v_95, Deceleration a_05, Max IoU"]
-    D --> E["Aggregate into 8-D Feature Vector (src/features.py)"]
+    D --> E["Aggregate into 7-D Feature Vector (src/features.py)"]
 ```
 
 ### 2.1 Bounding Box Quantization Jitter & Deceleration Spike Mechanics
@@ -441,17 +441,16 @@ $$\text{IoU}(B_1, B_2) = \frac{\text{Area}(B_1 \cap B_2)}{\text{Area}(B_1 \cup B
 
 ---
 
-### 2.6 Video-Level Aggregation & The 8-Dimensional Feature Schema
+### 2.6 Video-Level Aggregation & The 7-Dimensional Feature Schema
 
 #### 1. 📖 What It Is (The Intuitive Concept)
-A consolidation function that condenses thousands of frame-by-frame tracking coordinates into a single, standardized, 8-dimensional feature row ready for instant machine learning inference.
+A consolidation function that condenses thousands of frame-by-frame tracking coordinates into a single, standardized, 7-dimensional feature row ready for instant machine learning inference.
 
 #### 2. ⚙️ What It Does (Core Mechanics & How It Works)
 - **Function**: `summarize_video_features()` in `src/features.py`
-- **The Standardized 8-Dimensional Schema**:
+- **The Standardized 7-Dimensional Schema** (`road_type` was removed: the videos have no road-type annotation, and the old extractor derived it from the label, which leaked the answer into the features):
   ```python
   ALL_FEATURE_COLS = [
-      "road_type",            # Nominal Categorical: 'highway', 'urban', 'rural'
       "weather",              # Nominal Categorical: 'clear', 'rain', 'fog', 'snow'
       "time_of_day",          # Nominal Categorical: 'day', 'night'
       "avg_speed",            # Continuous Metric: Average fleet speed in km/h
@@ -589,8 +588,8 @@ Techniques designed to train machine learning models on highly skewed datasets w
 
 ```mermaid
 flowchart TD
-    A["Preprocessed 8-D Feature Vector"] --> B["Triage Ensemble Evaluation"]
-    B --> C["XGBoost (ROC-AUC = 0.8725, Precision = 83.3%, Acc = 78.6%)"]
+    A["Preprocessed 7-D Feature Vector"] --> B["Triage Ensemble Evaluation"]
+    B --> C["XGBoost (ROC-AUC = 0.78 ± 0.08, Acc = 73.5%, video-grouped CV)"]
     B --> D["Random Forest (ROC-AUC = 0.8699, Precision = 75.0%)"]
     B --> E["Support Vector Machine (ROC-AUC = 0.8673, Precision = 80.0%)"]
     C --> F{"P(Accident) >= 0.50?"}
@@ -619,24 +618,26 @@ flowchart TD
 
 #### 3. 🎯 What It Does EXACTLY in RoadSentinel AI (Project-Specific Role)
 - **Source Location**: `src/models.py` -> In `train_triage_models()`
-- **Exact Input**: Scaled 8-dimensional kinematic vector: `[road_type, weather, time_of_day, avg_speed, max_speed, max_deceleration, trajectory_variance, max_iou]`.
+- **Exact Input**: Scaled 7-dimensional kinematic vector: `[weather, time_of_day, avg_speed, max_speed, max_deceleration, trajectory_variance, max_iou]`.
 - **Exact Output**: Predicted class `is_accident \in {0, 1}` and calibrated probability $P(\text{accident}) \in [0.0, 1.0]$.
 - **Inference Speed**: Executes in **~2 milliseconds on a single CPU core**.
-- **Real Video Benchmark Results**:
-  - **Accuracy**: **78.57%**
-  - **Precision**: **83.33%**
-  - **Recall**: **71.43%**
-  - **ROC-AUC**: **0.8725**
-  - **PR-AUC**: **0.8872**
+- **Real Video Benchmark Results** (136 videos, 10x repeated stratified 5-fold CV grouped by video; mean ± std over 50 folds):
+  - **ROC-AUC**: **0.778 ± 0.083**
+  - **PR-AUC**: **0.715 ± 0.104**
+  - **Accuracy**: **73.5% ± 6.6%**
+  - **Precision**: **73.1% ± 7.5%**
+  - **Recall**: **75.3% ± 10.3%**
+  - Train ROC-AUC is 0.996, so the model overfits; held-out performance is what counts.
+  - *Correction:* earlier versions of this guide quoted ROC-AUC 0.8725 / precision 83.3% from one 28-video split. That result depended on `road_type`, a feature derived from the label, and is withdrawn. See `audit/README.md`.
 
 #### 4. 💡 Why We Need It in This Project (The Problem It Solves)
 XGBoost acts as the lightning-fast gatekeeper. In municipal deployment, 95% of traffic is normal. XGBoost evaluates the telemetry in 2 milliseconds and immediately clears safe traffic, avoiding the need to execute heavy deep learning or cloud VLM APIs on every continuous frame.
 
 #### 5. ⚖️ Why This Method Over Alternatives (Trade-Offs & Defense Rationale)
-XGBoost outperformed every other evaluated model:
-- Outperformed **Random Forest** (Precision: 83.3% vs. 75.0%), reducing false positive dispatch alarms by 8.3%.
-- Outperformed **SVM** (Accuracy: 78.57% vs. 71.43%), handling non-linear interactions between speed and deceleration far more effectively.
-- Outperformed **Logistic Regression** (ROC-AUC: 0.8725 vs. 0.8140) by capturing complex step-function crash thresholds.
+Under the honest video-grouped cross-validation, the four classifiers are statistically indistinguishable on 136 videos
+(ROC-AUC: Logistic Regression 0.814 ± 0.090, SVM 0.811 ± 0.082, Random Forest 0.796 ± 0.077, XGBoost 0.778 ± 0.083).
+XGBoost is kept as the deployed triage model for its speed and SHAP support, not because it scored best;
+the simpler linear/SVM models overfit far less (train ROC-AUC ≈ 0.83–0.85 vs. 0.996 for XGBoost).
 
 ---
 
@@ -849,7 +850,7 @@ flowchart LR
     B --> C["Fine-Tuned Layer 4 (Deep Deformation Semantics)"]
     C --> D["Adaptive Avg Pooling (512x1x1)"]
     D --> E["Linear Head: nn.Linear(512, 2)"]
-    E --> F["Softmax -> P(Accident): Acc = 95.0%, Prec = 100.0%"]
+    E --> F["Softmax -> P(Accident): Acc = 57.7% on unseen videos"]
 ```
 
 ### 6.1 PyTorch Dynamic Graphs, Autograd & Adaptive Optimization (Adam)
@@ -872,7 +873,7 @@ flowchart LR
 
 #### 3. 🎯 What It Does EXACTLY in RoadSentinel AI (Project-Specific Role)
 - **Source Location**: `scripts/train_vision_classifier.py`
-- **Role**: Powers the training loop that fits our ResNet-18 vision backbone on 989 roadway incident images, achieving rapid convergence in 5 epochs with zero gradient vanishing.
+- **Role**: Powers the training loop that fits our ResNet-18 vision backbone on 989 roadway incident images, fine-tuning for 3 epochs (the default in `scripts/train_vision_classifier.py`).
 
 ---
 
@@ -917,11 +918,11 @@ Convolution operations apply small learnable spatial filters (kernels) that slid
 - **Architecture**: ResNet-18 (18 layers deep, 11 million parameters).
 - **Exact Input**: Video keyframe images resized and normalized: $224 \times 224 \times 3$, normalized with ImageNet mean `[0.485, 0.456, 0.406]` and std `[0.229, 0.224, 0.225]`.
 - **Exact Output**: Softmax accident probability $P(\text{accident}) \in [0.0, 1.0]$.
-- **Evaluation Performance on Real Roadway Test Dataset**:
-  - **Test Accuracy**: **95.00%**
-  - **Precision**: **100.00%** (Zero false alarms on test set!)
-  - **Recall**: **89.47%**
-  - **F1 Score**: **0.9444**
+- **Evaluation on unseen videos** (989 frames from 30 videos; images split **by source video**, 95% CIs resample whole videos):
+  - **5-fold CV grouped by video (pooled):** Accuracy **57.7%** (48.5–66.2%), Precision **55.1%** (36.9–71.0%), Recall **51.5%** (32.2–68.6%). Majority-class baseline: 53.3%.
+  - **Held-out test split (6 videos, 151 frames):** Accuracy 50.3% (38.6–63.2%), Precision 45.1%, Recall 32.9%.
+  - **Training frames:** 97.2% accuracy, so the model memorises its training videos but does not yet generalise.
+  - *Correction:* earlier versions quoted 95.0% accuracy / 100% precision / 0.944 F1. That test set was 100 frames whose source videos were also in training (88 had a near-duplicate training frame), so the figure measured memorisation and is withdrawn. See `audit/README.md`.
 
 ---
 
@@ -1022,7 +1023,7 @@ A tabular explainability framework rooted in Nobel Prize-winning cooperative gam
 
 ```mermaid
 flowchart LR
-    A["Incident Telemetry & Severity Tier"] --> B["Random Forest Regressor (R² = 0.801, MAE = 1.01m)"]
+    A["Incident Telemetry & Severity Tier"] --> B["Random Forest Regressor (synthetic data; R² = 0.80, MAE = 1.01m)"]
     B --> C["Predicted Ambulance Arrival ETA (e.g. 6.8 min)"]
     C --> D["CAD Dispatch Engine (src/dispatch_service.py)"]
     D --> E["Atomic SQLite DB Transaction: dispatch_tickets.db"]
@@ -1058,22 +1059,25 @@ Regression algorithms predict a continuous numerical value (such as estimating e
 #### 1. 📖 What It Is (The Intuitive Concept)
 A non-linear ensemble regression model that predicts emergency medical service (EMS) ambulance response times based on municipal situational context.
 
+> ⚠️ **Trained on SYNTHETIC data.** `data/nyc_ems_response.csv` is *not* NYC Open Data: it is generated by
+> `scripts/seed_data_generator.py::generate_ems_response_data()` from a hand-written formula plus Gaussian noise (sd 1.2 min).
+> The metrics below show the model recovers that formula (the noise floor is MAE ≈ 0.96 min); they say nothing about real ambulance ETAs.
+
 #### 2. ⚙️ What It Does (Core Mechanics & How It Works)
-- **Model Configuration**: `RandomForestRegressor(n_estimators=100, max_depth=10, random_state=42)`
-- **Input Variables**:
-  - `borough` / `district`: Geographic zone (Manhattan, Bronx, Brooklyn, Queens, Staten Island).
-  - `severity_tier`: Severity integer ($1 - 5$).
-  - `call_volume_density`: Current active municipal 911 calls in the dispatch sector.
-  - `hour_of_day`: Current time ($0 - 23$), accounting for rush-hour congestion.
-  - `weather`: Meteorological conditions impacting road traction.
-- **Regression Evaluation Metrics**:
-  - **Coefficient of Determination ($R^2$)**: **0.801** (Explains over 80% of response time variance!).
-  - **Mean Absolute Error (MAE)**: **1.01 minutes** (Predictions deviate by barely 60 seconds from reality).
-  - **Root Mean Squared Error (RMSE)**: **1.38 minutes**.
+- **Model Configuration**: `RandomForestRegressor(n_estimators=250, max_depth=8, random_state=42)`
+- **Input Variables** (NYC EMS dispatch schema, synthetic values):
+  - `borough`: Geographic zone (Manhattan, Bronx, Brooklyn, Queens, Staten Island).
+  - `incident_severity_level`: Severity integer ($1 - 5$).
+  - `call_volume_density`: Simulated dispatch-sector load in $[0.1, 1.0]$.
+  - `time_of_day`: day / night (the generator does not use it, so it carries no signal).
+- **Regression Evaluation Metrics** (random 80/20 split, 2,800 train / 700 test rows of synthetic data):
+  - **$R^2$**: **0.80** (train 0.85).
+  - **MAE**: **1.01 minutes** (train 0.85; predict-the-mean baseline 2.30; generator noise floor ≈ 0.96).
+  - **RMSE**: **1.25 minutes**.
 
 #### 3. 🎯 What It Does EXACTLY in RoadSentinel AI (Project-Specific Role)
 - **Source Location**: `src/regression.py` -> Function `train_response_time_regressor()`
-- **Operational Value**: Computes accurate ambulance arrival ETAs directly onto the municipal CAD dispatch ticket.
+- **Operational Value**: Demonstrates how an ETA estimate would be attached to the CAD dispatch ticket. Real ETAs require retraining on real dispatch records.
 
 ---
 
@@ -1173,18 +1177,18 @@ The operating system configuration required to deploy computer vision and video 
 | :--- | :--- | :--- | :--- | :--- |
 | `app.py` | Streamlit Command Center UI | User video upload, demo selection, camera feed | Interactive CAD dashboard, video playback, maps, metrics | Master entry point; coordinates all modules and renders user interface |
 | `src/detection.py` | `extract_tracks()`, `annotate_video()`, `extract_keyframe()` | Raw MP4 video file, YOLOv8 weights | Tracklet dictionaries, annotated H.264 video, keyframe image | Stage 1: Computer vision perception, ByteTrack, Hungarian fallback |
-| `src/features.py` | `engineer_motion_features()`, `iou_overlap_features()`, `summarize_video_features()` | Centroid sequences, bounding box arrays | 8-D feature vector, speed in km/h, decel in m/s², max IoU | Stage 2: Physics-based kinematic derivations, smoothing, metric scaling |
+| `src/features.py` | `engineer_motion_features()`, `iou_overlap_features()`, `summarize_video_features()` | Centroid sequences, bounding box arrays | 7-D feature vector, speed in km/h, decel in m/s², max IoU | Stage 2: Physics-based kinematic derivations, smoothing, metric scaling |
 | `src/preprocessing.py`| `split_first()`, `build_preprocessor()` | Raw feature DataFrame | Unfitted `ColumnTransformer`, `X_train`, `X_test`, `y_train`, `y_test` | Stage 3: Leak-safe data preprocessing, MinMaxScaler, OneHotEncoder |
 | `src/imbalance.py` | `balance_dataset_smote()`, `get_class_weights()` | Imbalanced feature matrix and labels | Balanced oversampled training set, class weight dictionaries | Stage 3: Class imbalance mitigation via SMOTE and cost weighting |
 | `src/models.py` | `train_triage_models()`, `evaluate_models()` | Preprocessed training features and labels | Trained XGBoost, RF, SVM pipelines; evaluation metric dictionaries | Stage 3: Fast ML triage layer; trains, tunes, and serializes models |
-| `src/clustering.py` | `train_severity_clustering()`, `train_spatial_hotspots()` | Crash kinematics, NYC GIS accident records | K-Means model (`severity_kmeans.joblib`), PCA model, Folium HTML map | Stage 4: Unsupervised severity tiering and geographic hotspot discovery |
-| `src/regression.py` | `train_response_time_regressor()`, `predict_response_time()` | NYC 911 dispatch dataset, situational context | Trained Random Forest regressor, estimated ambulance arrival ETA | Stage 4: EMS emergency arrival time prediction ($R^2 = 0.801$) |
+| `src/clustering.py` | `train_severity_clustering()`, `train_spatial_hotspots()` | Crash kinematics, synthetic accident coordinates (US-Accidents schema) | K-Means model (`severity_kmeans.joblib`), PCA model, Folium HTML map | Stage 4: Unsupervised severity tiering and geographic hotspot discovery |
+| `src/regression.py` | `train_response_time_regressor()`, `predict_response_time()` | Synthetic EMS dispatch data (NYC schema), situational context | Trained Random Forest regressor, estimated ambulance arrival ETA | Stage 4: EMS emergency arrival time prediction ($R^2 = 0.801$) |
 | `src/xai.py` | `explain_frame_gradcam()`, `explain_tabular_shap()`, `get_vision_classifier()` | Keyframe image, ResNet-18 weights, kinematic DataFrame | Grad-CAM thermal overlay image, SHAP Beeswarm plot | Multi-modal Explainable AI suite; proves model focus and feature drivers |
 | `src/dispatch_service.py`| `create_ticket()`, `list_tickets()`, `update_ticket_status()` | Severity tier, borough, telemetry, CAD context | Persistent SQLite database records (`dispatch_tickets.db`) | Stage 4: Computer-Aided Dispatch microservice and state machine |
 | `src/pipeline.py` | `RoadSentinelPipeline.process_video()` | Video path, optional weather/road context | Master result dictionary containing triage, vision, XAI, CAD | Master end-to-end operational orchestrator combining Stages 1 to 4 |
 | `src/reasoning_agent.py`| `reason_about_clip()`, `_rule_based_reasoning()` | Telemetry dict, keyframe image, Anthropic API key | Structured synthesis JSON with damage assessment and dispatch order | Multimodal VLM reasoning engine with offline deterministic fallback |
 | `src/precompute.py` | `precompute_demo_cache()`, `load_cached_result()` | Curated demo clips, default context | JSON cache files and annotated MP4s in `demo/precomputed/` | Zero-latency caching architecture for competition demos and judging |
-| `scripts/train_vision_classifier.py`| `train_accident_classifier()` | 989 Kaggle roadway accident/non-accident photos | Trained weights `models/accident_resnet18.pth` | Deep learning vision backbone training script (ResNet-18 transfer learning) |
+| `scripts/train_vision_classifier.py`| `train_accident_classifier()` | 989 frames from 30 Kaggle CCTV accident videos (split by video) | Trained weights `models/accident_resnet18.pth` | Deep learning vision backbone training script (ResNet-18 transfer learning) |
 | `packages.txt` | APT package list (`libgl1`, `ffmpeg`) | Streamlit Cloud build environment | Installed system-level shared libraries | Guarantees OpenCV and video transcoding support on Linux cloud containers |
 
 ---

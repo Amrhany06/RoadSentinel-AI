@@ -3,12 +3,13 @@
 Orchestrates complete training across all modules:
 1. Classical Triage Classifiers (SVM, RF, LogReg, XGBoost) + Unified Metrics
 2. Severity K-Means Clustering + Silhouette Validation Curve
-3. EMS Response Time Regressor (RandomForest) + Residual Diagnostics
+3. EMS Response Time Regressor (RandomForest) + Residual Diagnostics  [SYNTHETIC data]
 4. Geospatial Hotspot Clustering (K-Means + PCA) + Folium Interactive Map
 5. Explainable AI: SHAP Summary & Grad-CAM Heatmap
 """
 from __future__ import annotations
 
+import json
 import os
 import sys
 
@@ -26,6 +27,7 @@ from scripts.seed_data_generator import generate_all
 from src.clustering import find_best_k, render_hotspot_map, train_severity_kmeans, train_spatial_hotspots
 from src.models import (
     evaluate_and_compare_models,
+    grouped_repeated_cv,
     train_logreg,
     train_rf,
     train_svm,
@@ -89,6 +91,19 @@ def run_training_pipeline(data_dir: str = "data", models_dir: str = "models", de
     metrics_df = evaluate_and_compare_models(models_dict, X_test, y_test, save_dir=os.path.join(models_dir, "metrics"))
     print("\nTriage Model Leaderboard:")
     print(metrics_df[["Model", "Accuracy", "Precision", "Recall", "F1 Score", "ROC-AUC", "PR-AUC"]].to_string(index=False))
+    print(f"NOTE: the single split above has only {len(X_test)} test videos; use the grouped CV below as the headline numbers.")
+
+    # Headline evaluation: repeated 5-fold CV grouped by video (no video in both train and held-out folds)
+    print("\nRunning 10x repeated 5-fold cross-validation grouped by video...")
+    cv_results = {}
+    for name, fn in [("XGBoost", train_xgb), ("RandomForest", train_rf), ("LogisticRegression", train_logreg), ("SVM", train_svm)]:
+        cv_results[name] = grouped_repeated_cv(df_features, fn)
+        r = cv_results[name]
+        print(f"  {name:18s} ROC-AUC {r['roc_auc']['mean']:.3f} ± {r['roc_auc']['std']:.3f} | "
+              f"acc {r['accuracy']['mean']:.3f} | prec {r['precision']['mean']:.3f} | rec {r['recall']['mean']:.3f} | "
+              f"train ROC-AUC {r['train_roc_auc']['mean']:.3f}")
+    with open(os.path.join(models_dir, "metrics", "triage_grouped_cv.json"), "w") as f:
+        json.dump(cv_results, f, indent=2)
 
     # -------------------------------------------------------------
     # 2. UNSUPERVISED INCIDENT CLUSTERING
@@ -112,12 +127,17 @@ def run_training_pipeline(data_dir: str = "data", models_dir: str = "models", de
     ems_df = pd.read_csv(ems_path)
     X_reg_train, X_reg_test, y_reg_train, y_reg_test = split_regression_data(ems_df)
     rf_reg = train_rf_regressor(X_reg_train, y_reg_train)
-    evaluate_and_plot_regression(
+    reg_metrics = evaluate_and_plot_regression(
         rf_reg,
         X_reg_test,
         y_reg_test,
         save_path=os.path.join(models_dir, "metrics", "regression_metrics.png"),
     )
+    reg_metrics.update({"n_train": int(len(y_reg_train)), "n_test": int(len(y_reg_test)),
+                        "split": "random 80/20 (train_test_split, random_state=42)",
+                        "baseline_mae_predict_mean": float((y_reg_test - y_reg_train.mean()).abs().mean())})
+    with open(os.path.join(models_dir, "metrics", "regression_metrics.json"), "w") as f:
+        json.dump(reg_metrics, f, indent=2)
     joblib.dump(rf_reg, os.path.join(models_dir, "response_time_regressor.joblib"))
     print(f"Saved response time regressor -> {models_dir}/response_time_regressor.joblib")
 
