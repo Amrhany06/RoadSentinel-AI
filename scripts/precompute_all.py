@@ -84,7 +84,7 @@ def run_precompute():
         "Near-miss": "demo/clip_2.mp4",
         "Normal traffic": "demo/clip_3.mp4",
     }
-    default_context = {"road_type": "highway", "weather": "clear", "time_of_day": "day"}
+    default_context = {"weather": "clear", "time_of_day": "day"}
 
     precompute_demo_cache(pipeline, sample_clips, default_context, cache_dir="demo/precomputed")
     print("\n[Done] Offline demo cache is populated and ready for instant judging presentation.")

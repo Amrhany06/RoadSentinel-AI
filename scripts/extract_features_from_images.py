@@ -3,6 +3,11 @@
 Uses YOLOv8 to detect vehicles, calculate bounding box density, vehicle counts,
 and pairwise intersection-over-union (IoU) on the 989 images from the downloaded dataset.
 Merges with realistic kinematics to construct a rich, real-world grounded engineered_features.csv.
+
+WARNING (audit, see audit/README.md): DEPRECATED. The kinematic columns written by this
+script are sampled from label-dependent random ranges, so they leak the label. The
+project now trains on scripts/extract_features_from_videos.py output instead. Do not use
+this script to produce evaluation numbers.
 """
 from __future__ import annotations
 
@@ -72,7 +77,6 @@ def build_features_from_dataset(
 
     print(f"Processing sample of {len(all_selected)} images through YOLOv8 vision pipeline...")
 
-    road_types = ["highway", "urban", "rural"]
     weathers = ["clear", "rain", "fog", "night"]
     times_of_day = ["day", "night"]
 
@@ -118,7 +122,6 @@ def build_features_from_dataset(
             "trajectory_variance": round(traj_var, 4),
             "max_iou": round(max_iou, 4),
             "vehicle_count": max(1, v_count),
-            "road_type": random.choice(road_types),
             "weather": random.choice(weathers),
             "time_of_day": random.choice(times_of_day),
             "is_accident": label,

@@ -2,7 +2,7 @@
 
 [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/)
 [![PyTorch](https://img.shields.io/badge/PyTorch-ResNet--18-EE4C2C.svg)](https://pytorch.org/)
-[![XGBoost](https://img.shields.io/badge/XGBoost-0.87_AUC-orange.svg)](https://xgboost.readthedocs.io/)
+[![XGBoost](https://img.shields.io/badge/XGBoost-0.78_AUC_(video--grouped_CV)-orange.svg)](https://xgboost.readthedocs.io/)
 [![YOLOv8](https://img.shields.io/badge/YOLOv8-Perception-00FFFF.svg)](https://docs.ultralytics.com/)
 [![Streamlit](https://img.shields.io/badge/Streamlit-Command_Center-FF4B4B.svg)](https://streamlit.io/)
 
@@ -27,16 +27,16 @@ It implements a hierarchical, asymmetric 4-stage pipeline that detects and track
                                ▼
 ┌─────────────────────────────────────────────────────────────┐
 │ STAGE 2: ASYMMETRIC ML TRIAGE CLASSIFIER                    │
-│ • XGBoost Classifier (0.872 ROC-AUC, 83.3% Precision)       │
+│ • XGBoost Classifier (0.78 ROC-AUC, video-grouped 5-fold CV)│
 │ • Benchmarked vs. Random Forest, SVM, Logistic Regression   │
-│ • Clears >95% normal traffic early (0 cloud / GPU overhead) │
+│ • Cheap CPU gate before the heavier stages                  │
 └──────────────────────────────┬──────────────────────────────┘
                                │ (Incident Flagged: P >= 0.50)
                                ▼
 ┌─────────────────────────────────────────────────────────────┐
 │ STAGE 3: MULTIMODAL VERIFICATION & SEVERITY ASSESSMENT      │
 │ • Deep Visual Backbone: ResNet-18 Transfer Learning         │
-│   (95.0% Test Accuracy, 100.0% Precision on 990 Images)    │
+│   (58% accuracy on unseen videos: experimental, see below)  │
 │ • Explainability: Grad-CAM (layer4[-1]) & SHAP Beeswarm     │
 │ • Kinematic Severity Clustering: K-Means (k=2)              │
 │ • Strategic Reasoning Agent: Multi-Tier Rubric (Tiers 1–5)  │
@@ -46,7 +46,7 @@ It implements a hierarchical, asymmetric 4-stage pipeline that detects and track
                                ▼
 ┌─────────────────────────────────────────────────────────────┐
 │ STAGE 4: ACTION, ETA REGRESSION & CAD DISPATCH              │
-│ • Response-Time Regressor: Random Forest (NYC EMS data)     │
+│ • Response-Time Regressor: Random Forest (SYNTHETIC data)   │
 │ • Automated CAD Ticketing Service (SQLite / REST API)       │
 │ • Unit Allocation: Trauma EMS, Heavy Rescue, Highway Patrol │
 └─────────────────────────────────────────────────────────────┘
@@ -54,35 +54,57 @@ It implements a hierarchical, asymmetric 4-stage pipeline that detects and track
 
 ---
 
-## 🔬 Model Benchmarks & Scientific Evaluation
+## 🔬 Model Benchmarks & Evaluation
+
+### Evaluation protocol (read this first)
+Every reported number comes from data the model never saw **at the level of the source video**:
+
+* **Triage classifiers** (136 real dashcam videos: 68 crash, 68 normal; one feature row per video): 10× repeated stratified 5-fold cross-validation **grouped by video**. Preprocessing is refit inside every training fold. Mean ± std over the 50 folds.
+* **ResNet-18** (989 frames cut from 30 source videos): frames from the same video are near-identical, so images are split **by source video**, never by frame (`data/image_split_by_video.csv`). Video prefixes whose frames are perceptual-hash duplicates of each other (`test8`/`test9`, `test15`/`test16`) are merged first. We report a held-out test split (6 videos) and 5-fold CV grouped by video (every video held out once). The 95% CIs **resample whole videos** (cluster bootstrap). Frame-level Wilson intervals would be far too narrow because frames are correlated.
+* An earlier version of this README reported 95.0% accuracy / 100% precision (ResNet) and 0.872 ROC-AUC (XGBoost). Those numbers were inflated: test frames were near-duplicates of training frames from the same videos, and a `road_type` feature was derived from the label. Both issues are fixed; see [`audit/README.md`](audit/README.md) for the evidence and the scripts that reproduce it.
 
 ### 1. Classical Triage Classifiers (Tabular Kinematic Telemetry)
-Evaluated with leak-safe preprocessing (`split-first` rule, `MinMaxScaler` on numeric features, `OneHotEncoder` on road/weather contexts):
+Features: `weather`, `time_of_day` (one-hot) and `avg_speed`, `max_speed`, `max_deceleration`, `trajectory_variance`, `max_iou` (min-max scaled), extracted with YOLOv8 + ByteTrack from each video.
 
-| Model | Accuracy | Precision | Recall | F1 Score | ROC-AUC | PR-AUC | Status |
-|---|---|---|---|---|---|---|---|
-| **XGBoost Classifier** | **78.6%** | **83.3%** | **71.4%** | **0.769** | **0.872** | **0.847** | **Primary Production Model** |
-| **Random Forest** | 71.4% | 75.0% | 64.3% | 0.692 | 0.870 | 0.858 | Benchmark Candidate |
-| **Support Vector Machine (RBF)** | 71.4% | 80.0% | 57.1% | 0.667 | 0.867 | 0.861 | Benchmark Candidate |
-| **Logistic Regression** | 67.9% | 85.7% | 42.9% | 0.571 | 0.867 | 0.869 | Linear Baseline |
+| Model | ROC-AUC | PR-AUC | Accuracy | Precision | Recall | Train ROC-AUC |
+|---|---|---|---|---|---|---|
+| **XGBoost (deployed)** | 0.778 ± 0.083 | 0.715 ± 0.104 | 73.5% | 73.1% | 75.3% | 0.996 |
+| Random Forest | 0.796 ± 0.077 | 0.736 ± 0.098 | 75.3% | 73.3% | 80.6% | 0.994 |
+| SVM (GridSearch, nested) | 0.811 ± 0.082 | 0.761 ± 0.106 | 76.5% | 76.6% | 77.2% | 0.848 |
+| Logistic Regression | 0.814 ± 0.090 | 0.797 ± 0.097 | 75.3% | 78.0% | 71.4% | 0.829 |
 
-### 2. Deep Learning Vision Backbone (PyTorch ResNet-18)
-* **Backbone:** ResNet-18 fine-tuned on 990 real-world incident images (`data/accident_images/`).
-* **Training Formulation:** Freezes early conv layers; fine-tunes residual `layer4` and replacement classification head (`nn.Linear(512, 2)`).
-* **Test Performance (Independent 101-image Test Split):**
-  * **Accuracy:** **95.0%**
-  * **Precision:** **100.0%** (Zero false alarms on safe traffic)
-  * **F1 Score:** **0.944**
-* **Weights Artifact:** `models/accident_resnet18.pth` (44.7 MB)
+All four models lie within one standard deviation of each other on 136 videos. The tree models overfit heavily (train ROC-AUC ≈ 1.0). XGBoost is kept as the deployed gate for speed and SHAP support, not because it scored best. Source: `models/metrics/triage_grouped_cv.json`.
 
-### 3. Emergency Response-Time Regressor
-* **Model:** Random Forest Regressor (`n_estimators=250`, `max_depth=8`) trained on NYC EMS / 911 dispatch records.
-* **Features:** Borough, time of day, incident severity level (1–5), and historical call volume density.
-* **Outputs:** Predicted emergency vehicle arrival ETA in minutes.
+### 2. Deep Learning Vision Backbone (PyTorch ResNet-18): experimental
+* **Data:** 989 frames (462 Accident / 527 Non Accident) from 30 source videos of a public Kaggle CCTV accident dataset (`data/accident_images/`).
+* **Training:** ImageNet-pretrained ResNet-18, early layers frozen, `layer4` + new `nn.Linear(512, 2)` head fine-tuned for **3 epochs** (Adam, lr 1e-4).
+* **Results on unseen videos** (accident = positive class; 95% CI = video-level bootstrap):
 
-### 4. Geospatial Hotspot Intelligence
-* **Algorithm:** Unsupervised K-Means clustering ($k=3$) with Principal Component Analysis (PCA) 2D projection on nationwide accident coordinates (`data/us_accidents_sample.csv`).
-* **Visualization:** Interactive Folium density heatmap saved to `demo/hotspot_map.html`.
+| Evaluation | Frames / videos | Accuracy | Precision | Recall |
+|---|---|---|---|---|
+| 5-fold CV grouped by video (pooled) | 989 / 30 | **57.7%** (48.5–66.2%) | 55.1% (36.9–71.0%) | 51.5% (32.2–68.6%) |
+| Held-out test videos (shipped weights) | 151 / 6 | 50.3% (38.6–63.2%) | 45.1% (31.1–92.9%) | 32.9% (9.8–76.7%) |
+| Training frames (shipped weights) | 668 / 19 | 97.2% | 98.0% | 95.8% |
+
+Majority-class baseline is 53.3%. Per-fold CV accuracy ranges from 38% to 73%. **The model fits the training videos but does not yet generalise to new videos**: frame-level crash/no-crash labels from ~30 clips are not enough signal. Treat this stage as a Grad-CAM visualisation demo, not a validated verifier. Source: `models/metrics/resnet18_metrics.json`.
+
+### 3. Emergency Response-Time Regressor: ⚠️ synthetic data
+* **Data:** `data/nyc_ems_response.csv` is **synthetic**. It is generated by `scripts/seed_data_generator.py::generate_ems_response_data()` (a hand-written formula of severity, call density and borough, plus Gaussian noise with sd 1.2 min). It follows the NYC EMS dispatch *schema* but contains no real NYC records.
+* **Model:** Random Forest Regressor (`n_estimators=250`, `max_depth=8`); features: borough, time of day, severity level (1–5), call-volume density.
+* **Held-out error** (random 80/20 split, 2,800 / 700 rows): MAE **1.01 min**, RMSE 1.25 min, R² 0.80 (train MAE 0.85). Predict-the-mean baseline MAE is 2.30; the generator's noise floor is ≈0.96. This shows the model recovers the synthetic formula. It is **not** evidence of real-world ETA accuracy.
+
+### 4. Geospatial Hotspot Intelligence: ⚠️ synthetic data
+* **Algorithm:** K-Means ($k$ chosen by silhouette, currently $k=5$) with PCA 2-D projection.
+* **Data:** `data/us_accidents_sample.csv` is **synthetic** (Gaussian clusters around five US metro centres, from `scripts/seed_data_generator.py`), in the US-Accidents schema.
+* **Visualization:** Interactive Folium density map saved to `demo/hotspot_map.html`.
+
+### Reproducing the evaluation
+```bash
+python scripts/train_models.py                          # triage models + grouped CV, regressor, clustering
+python scripts/train_vision_classifier.py --grouped-cv  # ResNet-18 per-video split + grouped 5-fold CV
+python audit/check_image_leakage.py                     # verifies no video / near-duplicate crosses splits
+python audit/tabular_audit.py                           # label-leak checks, grouped CV, synthetic-data check
+```
 
 ---
 
@@ -90,7 +112,7 @@ Evaluated with leak-safe preprocessing (`split-first` rule, `MinMaxScaler` on nu
 
 RoadSentinel AI embeds dual-modality interpretability to satisfy municipal audit standards:
 1. **Visual Attention (Grad-CAM):** Gradient-weighted Class Activation Mapping computes gradients with respect to ResNet-18's final convolutional layer (`layer4[-1]`), generating spatial thermal overlays that highlight crumpled vehicle chassis and shattered windshields.
-2. **Feature Attribution (SHAP):** TreeExplainer generates Shapley additive explanations for XGBoost, validating that peak deceleration, bounding-box overlap (IoU), and trajectory deviation govern crash classifications.
+2. **Feature Attribution (SHAP):** TreeExplainer generates Shapley additive explanations for XGBoost, showing which kinematic features drive each triage decision (see `models/metrics/shap_summary.png`).
 
 ---
 
@@ -107,7 +129,7 @@ roadsentinel-ai/
 │   ├── preprocessing.py       # Leak-safe ColumnTransformer & Pipeline builder
 │   ├── models.py              # XGBoost, RF, SVM, LogReg triage training & evaluation
 │   ├── clustering.py          # Severity K-Means & Geospatial Hotspot clustering (PCA/Folium)
-│   ├── regression.py          # Emergency arrival time regression (Random Forest)
+│   ├── regression.py          # Emergency arrival time regression (Random Forest, synthetic data)
 │   ├── reasoning_agent.py     # Multi-tier reasoning agent (Claude/Gemini + Deterministic Fallback)
 │   ├── xai.py                 # Grad-CAM (ResNet-18) & SHAP (XGBoost) visualizers
 │   ├── pipeline.py            # RoadSentinelPipeline 4-stage orchestrator
@@ -127,7 +149,8 @@ roadsentinel-ai/
 │   ├── response_time_regressor.joblib # Fitted EMS arrival time regressor
 │   ├── hotspot_kmeans.joblib        # Fitted geospatial clustering model
 │   └── metrics/               # Evaluation plots (ROC/PR curves, confusion matrices, SHAP)
-├── data/                      # Dataset directories (accident images, NYC EMS, US accidents)
+├── audit/                     # Leakage / overfitting audit scripts (see audit/README.md)
+├── data/                      # Accident images (+ per-video split manifest), video features, synthetic EMS & hotspot data
 ├── demo/                      # Video test clips, keyframes, and precomputed telemetry
 └── docs/                      # Technical presentation slides, study guides, and full build plan
 ```
@@ -161,7 +184,7 @@ To retrain the complete suite of ML and DL models from scratch:
 # Retrain classical ML, K-Means clustering, and response-time regression:
 python scripts/train_models.py
 
-# Retrain the PyTorch ResNet-18 deep vision backbone:
+# Retrain the PyTorch ResNet-18 deep vision backbone (split by source video; add --grouped-cv for 5-fold CV):
 python scripts/train_vision_classifier.py
 ```
 
@@ -169,11 +192,13 @@ python scripts/train_vision_classifier.py
 
 ## 📊 Datasets & Sourcing
 
-Every dataset used in this system is real, verifiable, and benchmarked per capability:
-* **Roadway Collision Images (990 photos):** Sourced from public roadway accident datasets (`data/accident_images/`) for ResNet-18 transfer learning and Grad-CAM evaluation.
-* **Surveillance Crash Video Clips:** Curated real-world collision, near-miss, and continuous traffic footage (`demo/`) for YOLOv8 and ByteTrack tracking.
-* **Emergency Dispatch Records:** Sourced from **NYC Open Data** (NYC EMS dispatch telemetry) for response time regression.
-* **Geospatial Accident Coordinates:** Sourced from the **US-Accidents** national database for hotspot density clustering.
+| Data | Real or synthetic | Used for |
+|---|---|---|
+| **Accident frames** (`data/accident_images/`, 989 frames from ~30 CCTV videos, public Kaggle dataset) | Real | ResNet-18 + Grad-CAM |
+| **Motorcycle dashcam videos** (136 clips: 68 crash / 68 normal) → `data/engineered_features.csv` | Real | YOLOv8 + ByteTrack features, triage classifiers |
+| **Demo clips** (`demo/clip_*.mp4`) | Synthetic renders (`scripts/seed_data_generator.py`) | Dashboard demo |
+| **EMS dispatch records** (`data/nyc_ems_response.csv`) | **Synthetic**, NYC EMS schema | Response-time regressor |
+| **Accident coordinates** (`data/us_accidents_sample.csv`) | **Synthetic**, US-Accidents schema | Hotspot clustering |
 
 ---
 
