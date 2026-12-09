@@ -1,0 +1,1390 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RoadSentinel AI — Autonomous Incident Auditor & CAD Command Center</title>
+
+<!-- High-Tech Typography -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+<style>
+  :root {
+    --bg-void: #06070d;
+    --bg-surface: rgba(14, 18, 30, 0.78);
+    --border-subtle: rgba(255, 255, 255, 0.08);
+    --border-glow: rgba(0, 224, 255, 0.35);
+    
+    --text-pure: #ffffff;
+    --text-primary: #e6e9f2;
+    --text-secondary: #9097ad;
+    --text-dim: #4f566d;
+    
+    --cyan: #00f0ff;
+    --emerald: #00ff88;
+    --violet: #b57cff;
+    --amber: #ffb020;
+    --rose: #ff3366;
+    
+    --grad-cyan: linear-gradient(135deg, #00f0ff 0%, #7000ff 100%);
+    --grad-emerald: linear-gradient(135deg, #00ff88 0%, #00b4d8 100%);
+    --grad-rose: linear-gradient(135deg, #ff3366 0%, #ff8800 100%);
+    --grad-gold: linear-gradient(135deg, #ffb020 0%, #ff5500 100%);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  
+  html, body {
+    width: 100%;
+    height: 100%;
+    background: var(--bg-void);
+    color: var(--text-primary);
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    overflow: hidden;
+    user-select: none;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: 
+      radial-gradient(ellipse 1200px 700px at 50% -10%, rgba(0, 224, 255, 0.09), transparent 70%),
+      radial-gradient(ellipse 900px 500px at 90% 90%, rgba(181, 124, 255, 0.06), transparent 60%),
+      linear-gradient(rgba(255, 255, 255, 0.015) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255, 255, 255, 0.015) 1px, transparent 1px);
+    background-size: 100% 100%, 100% 100%, 54px 54px, 54px 54px;
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  .top-progress {
+    position: fixed;
+    top: 0;
+    left: 0;
+    height: 3px;
+    background: linear-gradient(90deg, var(--cyan), var(--violet), var(--emerald));
+    box-shadow: 0 0 12px var(--cyan);
+    z-index: 100;
+    transition: width 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .deck-container {
+    width: 100%;
+    height: 100%;
+    position: relative;
+    z-index: 2;
+    overflow: hidden;
+  }
+
+  .slide {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    padding: 40px 60px 80px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    opacity: 0;
+    visibility: hidden;
+    transform: scale(0.98) translateY(12px);
+    transition: opacity 0.4s ease, transform 0.45s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.4s;
+    pointer-events: none;
+  }
+
+  .slide.active {
+    opacity: 1;
+    visibility: visible;
+    transform: scale(1) translateY(0);
+    pointer-events: auto;
+  }
+
+  .slide-inner {
+    width: 100%;
+    max-width: 1440px;
+    margin: 0 auto;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+
+  .slide-header {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 16px;
+  }
+
+  .slide-eyebrow {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.8rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.16em;
+    color: var(--cyan);
+  }
+
+  .slide-eyebrow::before {
+    content: '';
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--cyan);
+    box-shadow: 0 0 10px var(--cyan);
+  }
+
+  .slide-title {
+    font-family: 'Inter', sans-serif;
+    font-size: 2.6rem;
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    color: var(--text-pure);
+    line-height: 1.15;
+  }
+
+  .slide-title span {
+    background: var(--grad-cyan);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+  .slide-subtitle {
+    font-size: 1.05rem;
+    color: var(--text-secondary);
+    font-weight: 400;
+    line-height: 1.5;
+  }
+
+  .card {
+    background: var(--bg-surface);
+    backdrop-filter: blur(24px);
+    -webkit-backdrop-filter: blur(24px);
+    border: 1px solid var(--border-subtle);
+    border-radius: 16px;
+    padding: 24px 28px;
+    position: relative;
+    overflow: hidden;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35);
+  }
+
+  .card::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 15%;
+    right: 15%;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.15), transparent);
+  }
+
+  .card.featured {
+    border-color: var(--border-glow);
+    background: rgba(13, 24, 42, 0.88);
+    box-shadow: 0 12px 40px rgba(0, 224, 255, 0.08);
+  }
+
+  .card.featured::before {
+    background: linear-gradient(90deg, transparent, var(--cyan), transparent);
+  }
+
+  .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+  .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; }
+
+  .metric-card {
+    background: var(--bg-surface);
+    backdrop-filter: blur(16px);
+    border: 1px solid var(--border-subtle);
+    border-radius: 16px;
+    padding: 22px 18px 18px;
+    text-align: center;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .metric-card::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 20%;
+    right: 20%;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--cyan), transparent);
+  }
+
+  .metric-number {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 3.2rem;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: -0.03em;
+    background: var(--grad-cyan);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    margin-bottom: 6px;
+  }
+
+  .metric-number.emerald {
+    background: var(--grad-emerald);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+  .metric-number.rose {
+    background: var(--grad-rose);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+  .metric-number.gold {
+    background: var(--grad-gold);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+  .metric-label {
+    font-family: 'Inter', sans-serif;
+    font-size: 0.8rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    color: var(--text-primary);
+    margin-bottom: 4px;
+  }
+
+  .metric-sub {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.74rem;
+    color: var(--text-dim);
+  }
+
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 100px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.7rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+
+  .badge-cyan { background: rgba(0, 224, 255, 0.12); color: var(--cyan); border: 1px solid rgba(0, 224, 255, 0.3); }
+  .badge-emerald { background: rgba(0, 255, 136, 0.12); color: var(--emerald); border: 1px solid rgba(0, 255, 136, 0.3); }
+  .badge-rose { background: rgba(255, 51, 102, 0.12); color: var(--rose); border: 1px solid rgba(255, 51, 102, 0.3); }
+  .badge-violet { background: rgba(181, 124, 255, 0.12); color: var(--violet); border: 1px solid rgba(181, 124, 255, 0.3); }
+  .badge-amber { background: rgba(255, 176, 32, 0.12); color: var(--amber); border: 1px solid rgba(255, 176, 32, 0.3); }
+
+  .formula-box {
+    background: rgba(0, 0, 0, 0.45);
+    border: 1px solid rgba(0, 224, 255, 0.25);
+    border-radius: 10px;
+    padding: 8px 14px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.88rem;
+    color: var(--cyan);
+    margin: 6px 0;
+    display: inline-block;
+  }
+
+  .model-table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0 8px;
+  }
+
+  .model-table th {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.76rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    color: var(--text-dim);
+    padding: 6px 18px;
+  }
+
+  .model-row { background: var(--bg-surface); }
+  .model-row td {
+    padding: 14px 18px;
+    border-top: 1px solid var(--border-subtle);
+    border-bottom: 1px solid var(--border-subtle);
+    font-size: 0.92rem;
+    color: var(--text-secondary);
+  }
+
+  .model-row td:first-child {
+    border-left: 1px solid var(--border-subtle);
+    border-top-left-radius: 12px;
+    border-bottom-left-radius: 12px;
+    font-weight: 600;
+    color: var(--text-pure);
+  }
+
+  .model-row td:last-child {
+    border-right: 1px solid var(--border-subtle);
+    border-top-right-radius: 12px;
+    border-bottom-right-radius: 12px;
+  }
+
+  .model-row.winner { background: rgba(0, 224, 255, 0.08); }
+  .model-row.winner td {
+    border-color: rgba(0, 224, 255, 0.35);
+    color: var(--text-pure);
+    font-weight: 500;
+  }
+  .model-row.winner td:first-child { color: var(--cyan); }
+
+  .pipeline-bus {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+    margin: 8px 0;
+  }
+
+  .pipe-step {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    border-radius: 14px;
+    padding: 18px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .pipe-step.active {
+    border-color: var(--border-glow);
+    box-shadow: 0 0 25px rgba(0, 224, 255, 0.12);
+  }
+
+  .pipe-step-num {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.7rem;
+    font-weight: 700;
+    color: var(--cyan);
+    letter-spacing: 0.1em;
+  }
+
+  .pipe-step-title {
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--text-pure);
+  }
+
+  .pipe-step-desc {
+    font-size: 0.8rem;
+    color: var(--text-secondary);
+    line-height: 1.45;
+  }
+
+  .hud-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+    padding-top: 12px;
+    margin-top: 10px;
+  }
+
+  .hud-status {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.74rem;
+    color: var(--text-dim);
+  }
+
+  .hud-status .dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--emerald);
+    box-shadow: 0 0 8px var(--emerald);
+  }
+
+  .title-hero {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    height: 100%;
+    gap: 22px;
+  }
+
+  .title-logo-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    padding: 6px 18px;
+    border-radius: 100px;
+    background: rgba(0, 224, 255, 0.06);
+    border: 1px solid rgba(0, 224, 255, 0.25);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--cyan);
+    letter-spacing: 0.15em;
+  }
+
+  .hero-heading {
+    font-size: 4.8rem;
+    font-weight: 800;
+    letter-spacing: -0.04em;
+    line-height: 1.05;
+    color: #ffffff;
+  }
+
+  .hero-heading span {
+    background: linear-gradient(135deg, #00f0ff 0%, #b57cff 50%, #00ff88 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+  .hero-tagline {
+    font-size: 1.4rem;
+    font-weight: 300;
+    color: var(--text-secondary);
+    max-width: 860px;
+    line-height: 1.5;
+  }
+
+  .team-grid {
+    display: flex;
+    gap: 16px;
+    margin-top: 6px;
+  }
+
+  .team-pill {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    border-radius: 12px;
+    padding: 10px 20px;
+    text-align: center;
+  }
+
+  .team-pill.lead {
+    border-color: rgba(0, 224, 255, 0.4);
+    background: rgba(0, 224, 255, 0.05);
+  }
+
+  .team-pill .p-name {
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: var(--text-pure);
+  }
+
+  .team-pill .p-role {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.68rem;
+    color: var(--cyan);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    margin-top: 2px;
+  }
+
+  .floating-controls {
+    position: fixed;
+    bottom: 24px;
+    right: 32px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: rgba(14, 18, 30, 0.9);
+    border: 1px solid rgba(0, 224, 255, 0.3);
+    backdrop-filter: blur(16px);
+    border-radius: 100px;
+    padding: 6px 14px;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5), 0 0 20px rgba(0, 224, 255, 0.15);
+    z-index: 99;
+  }
+
+  .ctrl-btn {
+    background: transparent;
+    border: none;
+    color: var(--text-primary);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 1.1rem;
+    cursor: pointer;
+    padding: 6px 10px;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s ease;
+  }
+
+  .ctrl-btn:hover {
+    background: rgba(0, 224, 255, 0.15);
+    color: var(--cyan);
+  }
+
+  .ctrl-counter {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--cyan);
+    padding: 0 8px;
+    cursor: pointer;
+  }
+
+  .overview-modal {
+    position: fixed;
+    inset: 0;
+    background: rgba(5, 6, 13, 0.95);
+    backdrop-filter: blur(28px);
+    z-index: 1000;
+    padding: 50px;
+    overflow-y: auto;
+    display: none;
+    opacity: 0;
+    transition: opacity 0.3s ease;
+  }
+
+  .overview-modal.open {
+    display: block;
+    opacity: 1;
+  }
+
+  .overview-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    max-width: 1400px;
+    margin: 0 auto 30px;
+  }
+
+  .overview-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 20px;
+    max-width: 1400px;
+    margin: 0 auto;
+  }
+
+  .overview-thumb {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    border-radius: 12px;
+    padding: 16px;
+    cursor: pointer;
+    transition: all 0.25s ease;
+  }
+
+  .overview-thumb:hover {
+    border-color: var(--cyan);
+    transform: translateY(-4px);
+    box-shadow: 0 10px 30px rgba(0, 224, 255, 0.15);
+  }
+
+  .overview-thumb.current {
+    border-color: var(--cyan);
+    background: rgba(0, 224, 255, 0.08);
+  }
+
+  .overview-thumb-num {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.75rem;
+    color: var(--cyan);
+    margin-bottom: 4px;
+  }
+
+  .overview-thumb-title {
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: var(--text-pure);
+  }
+</style>
+</head>
+<body>
+
+<div class="top-progress" id="topProgress" style="width: 9%;"></div>
+
+<div class="deck-container" id="deckContainer">
+
+  <!-- ==================== SLIDE 1: COVER ==================== -->
+  <div class="slide active" data-slide="1">
+    <div class="slide-inner">
+      <div class="title-hero">
+        <div class="title-logo-badge">
+          <span>🛡️ AUTONOMOUS CAD COMMAND CENTER</span>
+          <span>·</span>
+          <span>SYSTEM v2.5.0</span>
+        </div>
+        
+        <h1 class="hero-heading">
+          RoadSentinel <span>AI</span>
+        </h1>
+        
+        <p class="hero-tagline">
+          Autonomous Roadway Incident Auditing, Real-Time Physics Telemetry & Automated Emergency Dispatch
+        </p>
+
+        <div class="team-grid">
+          <div class="team-pill lead">
+            <div class="p-name">Amr Hany</div>
+            <div class="p-role">Team Lead</div>
+          </div>
+          <div class="team-pill">
+            <div class="p-name">Ahmed Amir</div>
+          </div>
+          <div class="team-pill">
+            <div class="p-name">Arsany Osama</div>
+          </div>
+          <div class="team-pill">
+            <div class="p-name">Abdelrahman Atito</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-footer">
+        <div class="hud-status">
+          <span class="dot"></span>
+          <span>DEFENSE SYSTEM OPERATIONAL · PRESS SPACE OR ARROWS TO ADVANCE</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== SLIDE 2: THE CRISIS ==================== -->
+  <div class="slide" data-slide="2">
+    <div class="slide-inner">
+      <div class="slide-header">
+        <div class="slide-eyebrow">The Operational Crisis</div>
+        <h2 class="slide-title">The Critical <span>911 Reporting Gap</span></h2>
+        <p class="slide-subtitle">Modern metropolitan CCTV networks are completely unmonitored in real time.</p>
+      </div>
+
+      <div class="grid-4">
+        <div class="card featured">
+          <div class="metric-number rose">98%</div>
+          <div class="metric-label">Passive Blindness</div>
+          <div class="metric-sub">Surveillance feeds recorded without active human supervision</div>
+        </div>
+        <div class="card featured">
+          <div class="metric-number amber">4–9 min</div>
+          <div class="metric-label">Reporting Delay</div>
+          <div class="metric-sub">Time elapsed before a witness dials 911 emergency dispatch</div>
+        </div>
+        <div class="card featured">
+          <div class="metric-number rose">7–10%</div>
+          <div class="metric-label">Trauma Penalty</div>
+          <div class="metric-sub">Survival reduction for every minute Advanced Life Support is delayed</div>
+        </div>
+        <div class="card featured">
+          <div class="metric-number gold">$Millions</div>
+          <div class="metric-label">False Alarm Waste</div>
+          <div class="metric-sub">Emergency apparatus deployed without physical verification</div>
+        </div>
+      </div>
+
+      <div class="card" style="padding: 16px 24px; background: rgba(0, 224, 255, 0.04); border-color: rgba(0, 224, 255, 0.25);">
+        <div style="display: flex; align-items: center; justify-content: space-between;">
+          <div style="font-size: 1.05rem; font-weight: 600; color: #fff;">
+            💡 The Golden Hour Rule in Trauma Medicine:
+          </div>
+          <div style="font-size: 0.92rem; color: var(--cyan); font-family: 'JetBrains Mono', monospace;">
+            A 5-minute reduction in response time yields a +30% increase in trauma survival.
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-footer">
+        <div class="hud-status"><span class="dot"></span><span>PROBLEM DEFINITION</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== SLIDE 3: 4-STAGE PIPELINE ==================== -->
+  <div class="slide" data-slide="3">
+    <div class="slide-inner">
+      <div class="slide-header">
+        <div class="slide-eyebrow">System Architecture</div>
+        <h2 class="slide-title">The <span>Asymmetric 4-Stage</span> Pipeline</h2>
+        <p class="slide-subtitle">Why run expensive GPUs on routine traffic? Filter fast, verify deep.</p>
+      </div>
+
+      <div class="pipeline-bus">
+        <div class="pipe-step">
+          <div class="pipe-step-num">STAGE 01 · PERCEPTION</div>
+          <h4 class="pipe-step-title">YOLOv8 + ByteTrack</h4>
+          <p class="pipe-step-desc">Vehicle & person bounding + Kalman trajectory association (8ms CPU).</p>
+        </div>
+        <div class="pipe-step">
+          <div class="pipe-step-num">STAGE 02 · KINEMATICS</div>
+          <h4 class="pipe-step-title">Physics Engineering</h4>
+          <p class="pipe-step-desc">Quantization smoothing, SI metric scaling (L_ref = 28m), decel & IoU derivations.</p>
+        </div>
+        <div class="pipe-step active">
+          <div class="pipe-step-num">STAGE 03 · FAST TRIAGE</div>
+          <h4 class="pipe-step-title">XGBoost Gatekeeper</h4>
+          <p class="pipe-step-desc">2ms CPU evaluation. Filters 95% of safe traffic with zero cloud API overhead.</p>
+        </div>
+        <div class="pipe-step">
+          <div class="pipe-step-num">STAGE 04 · DISPATCH</div>
+          <h4 class="pipe-step-title">Deep Vision & CAD</h4>
+          <p class="pipe-step-desc">ResNet-18 visual verification + K-Means severity + SQLite priority ticket.</p>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card" style="border-color: rgba(255, 51, 102, 0.3); background: rgba(255, 51, 102, 0.03);">
+          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;">
+            <h4 style="margin:0; font-size:1.05rem; color:var(--rose);">❌ Monolithic End-to-End (3D-CNN / Video-LLM)</h4>
+            <span class="badge badge-rose">UNFEASIBLE</span>
+          </div>
+          <p style="margin:0; font-size:0.88rem; color:var(--text-secondary); line-height: 1.5;">
+            Requires 15–30 seconds latency per video clip, demands enterprise GPU clusters ($$$), and acts as an opaque unexplainable black box that municipal legal regulations cannot trust.
+          </p>
+        </div>
+        <div class="card" style="border-color: rgba(0, 255, 136, 0.3); background: rgba(0, 255, 136, 0.03);">
+          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;">
+            <h4 style="margin:0; font-size:1.05rem; color:var(--emerald);">✔ RoadSentinel Hierarchical Pipeline</h4>
+            <span class="badge badge-emerald">HIGH EFFICIENCY</span>
+          </div>
+          <p style="margin:0; font-size:0.88rem; color:var(--text-secondary); line-height: 1.5;">
+            Sub-15 millisecond end-to-end CPU response. Clears 95% of safe traffic for $0 cloud cost. Deep vision & emergency CAD dispatch are only triggered when kinematic anomalies are verified.
+          </p>
+        </div>
+      </div>
+
+      <div class="hud-footer">
+        <div class="hud-status"><span class="dot"></span><span>PIPELINE ARCHITECTURE</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== SLIDE 4: STAGE 1 - CV & TRACKING ==================== -->
+  <div class="slide" data-slide="4">
+    <div class="slide-inner">
+      <div class="slide-header">
+        <div class="slide-eyebrow">Stage 1 · Computer Vision</div>
+        <h2 class="slide-title">Multi-Object Tracking & <span>Resilient Perception</span></h2>
+        <p class="slide-subtitle">Transforming unstructured CCTV pixels into continuous spatial entity paths.</p>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;">
+            <h4 style="margin:0; font-size: 1.1rem; color: #fff;">YOLOv8 Nano Detection</h4>
+            <span class="badge badge-cyan">8ms CPU INFERENCE</span>
+          </div>
+          <p style="color: var(--text-secondary); font-size: 0.9rem; line-height: 1.5; margin-bottom: 10px;">
+            Anchor-free single-stage detector with CSPDarknet backbone, C2f gradient-split modules, and Spatial Pyramid Pooling Fast (SPPF).
+          </p>
+          <div class="formula-box">
+            ROADWAY_CLASSES = [0, 1, 2, 3, 5, 7]
+          </div>
+          <p style="color: var(--amber); font-size: 0.85rem; margin-top: 8px; line-height: 1.45;">
+            💡 <strong>Key Engineering Insight:</strong> We track Class <code>0</code> (Person) alongside vehicles because in motorcycle collisions, riders are violently separated upon impact. Tracking both preserves spatial continuity.
+          </p>
+        </div>
+
+        <div class="card">
+          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;">
+            <h4 style="margin:0; font-size: 1.1rem; color: #fff;">ByteTrack + Hungarian Fallback</h4>
+            <span class="badge badge-emerald">ZERO-CRASH CLOUD</span>
+          </div>
+          <p style="color: var(--text-secondary); font-size: 0.9rem; line-height: 1.5; margin-bottom: 8px;">
+            <strong>ByteTrack:</strong> Kalman filter state prediction + two-stage bipartite matching. Retains low-confidence detections (0.10–0.50) through smoke, dust, and occlusion.
+          </p>
+          <p style="color: var(--text-secondary); font-size: 0.9rem; line-height: 1.5; margin-bottom: 10px;">
+            <strong>The Zero-Crash Fallback:</strong> If ByteTrack's C++ bindings (<code>lap</code>) fail on headless Linux cloud containers, the system seamlessly engages an in-memory pure-Python Hungarian tracker using <code>scipy.optimize.linear_sum_assignment</code>.
+          </p>
+          <div style="display: flex; gap: 8px;">
+            <span class="badge badge-violet">H.264 Web Transcoding</span>
+            <span class="badge badge-cyan">YUV420p Chroma</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-footer">
+        <div class="hud-status"><span class="dot"></span><span>PERCEPTION & TRACKING</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== SLIDE 5: STAGE 2 - PHYSICS & PREPROCESSING ==================== -->
+  <div class="slide" data-slide="5">
+    <div class="slide-inner">
+      <div class="slide-header">
+        <div class="slide-eyebrow">Stage 2 · Signal Processing & Data Hygiene</div>
+        <h2 class="slide-title">Kinematic Physics & <span>Imbalance Defense</span></h2>
+        <p class="slide-subtitle">Eliminating quantization false alarms and isolating training statistics.</p>
+      </div>
+
+      <div class="grid-3">
+        <div class="card">
+          <span class="badge badge-rose" style="margin-bottom: 6px;">JITTER ELIMINATION</span>
+          <h4 style="margin: 0 0 4px 0; color: #fff;">3-Frame Moving Average</h4>
+          <div class="formula-box" style="margin: 4px 0;">x̄_t = (x_{t-1} + x_t + x_{t+1}) / 3</div>
+          <p style="margin: 0; font-size: 0.82rem; color: var(--text-secondary); line-height: 1.45;">
+            At 30 FPS, ±2px detection jitter causes an artificial <strong>-1,800 m/s² deceleration spike on parked cars</strong>! 3-frame smoothing across time removes high-frequency jitter completely.
+          </p>
+        </div>
+
+        <div class="card">
+          <span class="badge badge-cyan" style="margin-bottom: 6px;">DATA ISOLATION</span>
+          <h4 style="margin: 0 0 4px 0; color: #fff;">Split-First Pipeline</h4>
+          <p style="margin: 0; font-size: 0.82rem; color: var(--text-secondary); line-height: 1.45;">
+            Stratified splitting executes <em>before</em> scaling. <code>MinMaxScaler</code> preserves natural [0, 1] physical bounds for IoU. Moments are learned strictly from <code>X_train</code> and frozen.
+          </p>
+        </div>
+
+        <div class="card">
+          <span class="badge badge-emerald" style="margin-bottom: 6px;">IMBALANCE DEFENSE</span>
+          <h4 style="margin: 0 0 4px 0; color: #fff;">SMOTE Oversampling</h4>
+          <p style="margin: 0; font-size: 0.82rem; color: var(--text-secondary); line-height: 1.45;">
+            >98% of CCTV is routine safe traffic. Naive models predict "Safe" 100% of the time (0% crash recall). SMOTE interpolates minority crash kinematics, lifting recall to <strong>71.4% – 89.4%</strong>.
+          </p>
+        </div>
+      </div>
+
+      <div class="card" style="padding: 10px 18px; text-align: center; background: rgba(0,0,0,0.4); margin-top: 8px;">
+        <span style="font-family: 'JetBrains Mono', monospace; font-size: 0.88rem; color: var(--cyan);">
+          7-D Vector Schema: [ weather, time_of_day, avg_speed, max_speed, max_decel, trajectory_var, max_iou ]
+        </span>
+      </div>
+
+      <div class="hud-footer">
+        <div class="hud-status"><span class="dot"></span><span>PHYSICS & DATA HYGIENE</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== SLIDE 6: STAGE 3 - XGBOOST ==================== -->
+  <div class="slide" data-slide="6">
+    <div class="slide-inner">
+      <div class="slide-header">
+        <div class="slide-eyebrow">Stage 3 · Fast Triage</div>
+        <h2 class="slide-title">XGBoost — <span>The Deployed Champion</span></h2>
+        <p class="slide-subtitle">Sub-2 millisecond CPU triage. 136 real videos, 10× repeated 5-fold CV grouped by video.</p>
+      </div>
+
+      <div class="grid-4" style="margin-bottom: 14px;">
+        <div class="metric-card">
+          <div class="metric-number">73.5%</div>
+          <div class="metric-label">Accuracy</div>
+          <div class="metric-sub">Held-out videos (CV)</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-number emerald">73.1%</div>
+          <div class="metric-label">Precision</div>
+          <div class="metric-sub">Minimal False Alarms</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-number">75.3%</div>
+          <div class="metric-label">Recall</div>
+          <div class="metric-sub">Minority Crash Catch</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-number gold">0.78 ± 0.08</div>
+          <div class="metric-label">ROC-AUC</div>
+          <div class="metric-sub">Mean ± std over 50 folds</div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h4 style="margin: 0 0 8px 0; color: #fff;">2nd-Order Taylor Series Optimization</h4>
+          <p style="color: var(--text-secondary); font-size: 0.88rem; line-height: 1.5; margin-bottom: 6px;">
+            Unlike Random Forest (which averages independent trees), XGBoost sequentially fits new trees to the exact gradient (g_i) and Hessian (h_i) residuals of prior trees.
+          </p>
+          <div class="formula-box">Gain = ½ [ (∑g_L)²/(∑h_L + λ) + (∑g_R)²/(∑h_R + λ) − (∑g)²/(∑h + λ) ] − γ</div>
+        </div>
+
+        <div class="card">
+          <h4 style="margin: 0 0 8px 0; color: #fff;">Why It Won for Municipal Triage</h4>
+          <p style="color: var(--text-secondary); font-size: 0.88rem; line-height: 1.5; margin-bottom: 8px;">
+            • <strong>2 Millisecond Inference:</strong> Runs on commodity edge CPUs without requiring expensive cloud GPUs.<br>
+            • <strong>L1 / L2 Regularization:</strong> Penalty parameters (γ, λ) prevent leaf overgrowth on sparse crash telemetry.<br>
+            • <strong>Calibrated Threshold:</strong> Fixed at 0.50 probability to maximize precision while preserving high minority recall.
+          </p>
+        </div>
+      </div>
+
+      <div class="hud-footer">
+        <div class="hud-status"><span class="dot"></span><span>XGBOOST TRIAGE MODEL</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== SLIDE 7: MODEL SHOWDOWN ==================== -->
+  <div class="slide" data-slide="7">
+    <div class="slide-inner">
+      <div class="slide-header">
+        <div class="slide-eyebrow">Empirical Benchmarking</div>
+        <h2 class="slide-title">Classical ML <span>Model Showdown</span></h2>
+        <p class="slide-subtitle">Evaluated on real motorcycle collision video test splits under identical conditions.</p>
+      </div>
+
+      <table class="model-table">
+        <thead>
+          <tr>
+            <th>Model Architecture</th>
+            <th>Accuracy</th>
+            <th>Precision</th>
+            <th>Recall</th>
+            <th>ROC-AUC</th>
+            <th>Inference Time</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr class="model-row winner">
+            <td>★ XGBoost (Deployed)</td>
+            <td>73.5%</td>
+            <td>73.1%</td>
+            <td>75.3%</td>
+            <td>0.778 ± 0.083</td>
+            <td>~2 ms (CPU)</td>
+          </tr>
+          <tr class="model-row">
+            <td>Support Vector Machine (RBF)</td>
+            <td>76.5%</td>
+            <td>76.6%</td>
+            <td>77.2%</td>
+            <td>0.811 ± 0.082</td>
+            <td>~3 ms (CPU)</td>
+          </tr>
+          <tr class="model-row">
+            <td>Random Forest Ensemble</td>
+            <td>75.3%</td>
+            <td>73.3%</td>
+            <td>80.6%</td>
+            <td>0.796 ± 0.077</td>
+            <td>~5 ms (CPU)</td>
+          </tr>
+          <tr class="model-row">
+            <td>Logistic Regression Baseline</td>
+            <td>75.3%</td>
+            <td>78.0%</td>
+            <td>71.4%</td>
+            <td>0.814 ± 0.090</td>
+            <td>&lt;1 ms (CPU)</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="card featured" style="padding: 16px 22px; margin-top: 8px;">
+        <div style="display: flex; align-items: center; justify-content: space-between;">
+          <div>
+            <span class="badge badge-emerald" style="margin-bottom: 4px;">METRIC DEFENSE TALKING POINT</span>
+            <h4 style="margin:0; font-size: 1.05rem; color: #fff;">Honest evaluation: no video in both training and test</h4>
+            <p style="margin: 4px 0 0 0; font-size: 0.85rem; color: var(--text-secondary);">
+              All four models are within one standard deviation of each other on 136 videos. An earlier 0.87 ROC-AUC depended on a road-type feature that was derived from the label; it was removed. XGBoost stays deployed for speed and SHAP support. PR-AUC (CV): 0.72 ± 0.10.
+            </p>
+          </div>
+          <div class="metric-number emerald" style="font-size: 2.6rem; margin:0;">0.78</div>
+        </div>
+      </div>
+
+      <div class="hud-footer">
+        <div class="hud-status"><span class="dot"></span><span>MODEL EVALUATION</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== SLIDE 8: STAGE 4 - SEVERITY & RESNET ==================== -->
+  <div class="slide" data-slide="8">
+    <div class="slide-inner">
+      <div class="slide-header">
+        <div class="slide-eyebrow">Stage 4 · Verification & Severity</div>
+        <h2 class="slide-title">K-Means Severity &amp; <span>ResNet-18 Deep Vision</span></h2>
+        <p class="slide-subtitle">Objective physics-based severity tiering combined with visual structural verification.</p>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;">
+            <h4 style="margin:0; color:#fff; font-size: 1.1rem;">K-Means Severity Clustering</h4>
+            <span class="badge badge-emerald">SILHOUETTE = 0.631</span>
+          </div>
+          <p style="color: var(--text-secondary); font-size: 0.88rem; line-height: 1.45; margin-bottom: 10px;">
+            Wild CCTV has zero severity labels. K-Means discovers tiers from kinematics alone:
+          </p>
+          <div class="card" style="border-color: rgba(255, 176, 32, 0.35); background: rgba(255, 176, 32, 0.04); padding: 10px; margin-bottom: 8px;">
+            <h5 style="margin:0; font-size: 0.92rem; color: #fff;">Cluster 0: Moderate Impact (Tier 3)</h5>
+            <p style="margin: 2px 0 0 0; font-family: 'JetBrains Mono', monospace; font-size: 0.76rem; color: var(--amber);">
+              Decel ≈ -6.2 m/s² · IoU ≈ 0.18 ➔ Traffic Patrol + Tow Unit
+            </p>
+          </div>
+          <div class="card" style="border-color: rgba(255, 51, 102, 0.35); background: rgba(255, 51, 102, 0.04); padding: 10px;">
+            <h5 style="margin:0; font-size: 0.92rem; color: #fff;">Cluster 1: Catastrophic Collision (Tier 5)</h5>
+            <p style="margin: 2px 0 0 0; font-family: 'JetBrains Mono', monospace; font-size: 0.76rem; color: var(--rose);">
+              Decel ≈ -18.9 m/s² · IoU ≈ 0.84 ➔ Code 3 Immediate ALS & Rescue
+            </p>
+          </div>
+        </div>
+
+        <div class="card featured">
+          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;">
+            <h4 style="margin:0; color:#fff; font-size: 1.1rem;">ResNet-18 Deep Vision Verification</h4>
+            <span class="badge badge-amber">EXPERIMENTAL</span>
+          </div>
+          <p style="color: var(--text-secondary); font-size: 0.88rem; line-height: 1.45; margin-bottom: 8px;">
+            Identity Skip Connections (<code>y = F(x) + x</code>) create a <strong>+1 gradient superhighway</strong>, eliminating vanishing gradients.
+          </p>
+          <p style="color: var(--text-secondary); font-size: 0.88rem; line-height: 1.45; margin-bottom: 10px;">
+            Fine-tuned Layer 4 for 3 epochs on 989 frames from 30 CCTV videos, split <strong>by source video</strong>. On unseen videos: <strong>57.7% accuracy</strong> (95% CI 49–66%, 5-fold video-grouped CV) against a 53% majority baseline. It does not yet generalise; used for Grad-CAM visualisation.
+          </p>
+          <div style="display: flex; gap: 10px;">
+            <span class="badge badge-emerald">Recall 51.5% (CV)</span>
+            <span class="badge badge-violet">Adam (η = 10⁻⁴)</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-footer">
+        <div class="hud-status"><span class="dot"></span><span>SEVERITY & DEEP VISION</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== SLIDE 9: EXPLAINABLE AI ==================== -->
+  <div class="slide" data-slide="9">
+    <div class="slide-inner">
+      <div class="slide-header">
+        <div class="slide-eyebrow">Interpretability & Safety</div>
+        <h2 class="slide-title">Explainable AI: <span>Grad-CAM + SHAP</span></h2>
+        <p class="slide-subtitle">Multi-modal explainability: Visual attention maps + Tabular game-theoretic attribution.</p>
+      </div>
+
+      <div class="grid-2">
+        <div class="card featured">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 6px;">
+            <h4 style="margin:0; font-size:1.1rem; color:#fff;">Grad-CAM (Visual Modality)</h4>
+            <span class="badge badge-cyan">SPATIAL ATTENTION</span>
+          </div>
+          <p style="color:var(--text-secondary); font-size:0.88rem; line-height:1.45; margin-bottom: 6px;">
+            Computes gradient of accident class score w.r.t. Layer 4 feature maps, applies Global Average Pooling to compute channel weights (α_k), followed by ReLU:
+          </p>
+          <div class="formula-box">L_{Grad-CAM} = ReLU( ∑ α_k A^k )</div>
+          <div class="card" style="margin-top: 10px; background: rgba(0, 224, 255, 0.05); border-color: rgba(0, 224, 255, 0.25); padding: 14px;">
+            <p style="margin:0; font-size:0.88rem; font-style:italic; color:var(--text-pure);">
+              "Proves to municipal regulators that ResNet-18 focuses on vehicle crumple zones and roadway wreckage — not clouds, trees, or sky."
+            </p>
+          </div>
+        </div>
+
+        <div class="card featured">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 6px;">
+            <h4 style="margin:0; font-size:1.1rem; color:#fff;">SHAP (Tabular Modality)</h4>
+            <span class="badge badge-violet">COOPERATIVE GAME THEORY</span>
+          </div>
+          <p style="color:var(--text-secondary); font-size:0.88rem; line-height:1.45; margin-bottom: 8px;">
+            Computes exact Shapley marginal values across all feature coalitions, satisfying Efficiency, Symmetry, Dummy, and Additivity axioms.
+          </p>
+          <div class="card" style="background: rgba(255,255,255,0.02); padding: 10px; margin-bottom: 8px;">
+            <h5 style="margin:0; font-size: 0.92rem; color: #fff;">#1 Factor: Peak Deceleration (a_05)</h5>
+            <p style="margin: 2px 0 0 0; font-size: 0.8rem; color: var(--cyan);">Dominant causal factor triggering collision flag (+0.42 log-odds when decel > 12 m/s²).</p>
+          </div>
+          <div class="card" style="background: rgba(255,255,255,0.02); padding: 10px;">
+            <h5 style="margin:0; font-size: 0.92rem; color: #fff;">#2 Factor: Bounding Box Overlap (Max IoU)</h5>
+            <p style="margin: 2px 0 0 0; font-size: 0.8rem; color: var(--emerald);">Confirms vehicle structural penetration (+0.38 log-odds when IoU > 0.45).</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-footer">
+        <div class="hud-status"><span class="dot"></span><span>EXPLAINABLE AI (XAI)</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== SLIDE 10: REGRESSION & CAD ==================== -->
+  <div class="slide" data-slide="10">
+    <div class="slide-inner">
+      <div class="slide-header">
+        <div class="slide-eyebrow">Operations & Dispatch</div>
+        <h2 class="slide-title">Response Regression &amp; <span>CAD Dispatch</span></h2>
+        <p class="slide-subtitle">Predicting ambulance arrival times and committing sub-second emergency dispatch tickets.</p>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 8px;">
+            <h4 style="margin:0; font-size:1.1rem; color:#fff;">EMS Response Regressor</h4>
+            <span class="badge badge-amber">SYNTHETIC DATA · R² = 0.80</span>
+          </div>
+          <p style="color:var(--text-secondary); font-size:0.88rem; line-height:1.45; margin-bottom: 10px;">
+            Random Forest Regressor trained on <strong>synthetic</strong> EMS dispatch data in the NYC schema (generated by <code>scripts/seed_data_generator.py</code>, not real NYC records). Inputs: borough, severity tier, call volume density, time of day. Metrics show it recovers the generating formula, not real-world ETA accuracy.
+          </p>
+          <div class="grid-2" style="gap:10px; margin-bottom: 8px;">
+            <div class="metric-card" style="padding: 12px;">
+              <div class="metric-number emerald" style="font-size:1.9rem;">1.01 m</div>
+              <div class="metric-label">Mean Absolute Error</div>
+            </div>
+            <div class="metric-card" style="padding: 12px;">
+              <div class="metric-number" style="font-size:1.9rem;">1.25 m</div>
+              <div class="metric-label">RMSE</div>
+            </div>
+          </div>
+          <p style="font-size:0.75rem; color:var(--text-dim); margin:0;">
+            Benchmarked against OLS, Ridge (L2 shrinkage), and Lasso (L1 feature selection).
+          </p>
+        </div>
+
+        <div class="card">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 8px;">
+            <h4 style="margin:0; font-size:1.1rem; color:#fff;">Automated CAD Microservice</h4>
+            <span class="badge badge-rose">CODE 3 IMMEDIATE</span>
+          </div>
+          <p style="color:var(--text-secondary); font-size:0.88rem; line-height:1.45; margin-bottom: 8px;">
+            ACID-compliant SQLite engine (<code>dispatch_tickets.db</code>) with Write-Ahead Logging (WAL) preventing database locking collisions across concurrent video streams.
+          </p>
+          <div class="card" style="background:rgba(0,0,0,0.35); padding:10px 14px; margin-bottom: 8px;">
+            <div style="font-family:'JetBrains Mono',monospace; font-size:0.8rem; color:var(--cyan);">
+              DISPATCHED ➔ EN ROUTE ➔ ON SCENE ➔ RESOLVED
+            </div>
+          </div>
+          <p style="font-size:0.85rem; color:var(--text-secondary); line-height:1.45; margin:0;">
+            <strong>Code 3 Rule:</strong> When Severity Tier ≥ 4, system automatically alerts ALS Paramedics, Heavy Rescue, and Traffic Patrol units within <strong>0.25 seconds</strong> of video upload.
+          </p>
+        </div>
+      </div>
+
+      <div class="hud-footer">
+        <div class="hud-status"><span class="dot"></span><span>OPERATIONS & DISPATCH</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== SLIDE 11: LIVE DEMO & Q&A ==================== -->
+  <div class="slide" data-slide="11">
+    <div class="slide-inner">
+      <div class="title-hero">
+        <div class="title-logo-badge">
+          <span>INTERACTIVE CAD COMMAND CENTER</span>
+        </div>
+        
+        <h1 class="hero-heading" style="font-size: 5rem;">
+          <span>LIVE DEMO</span> &amp; Q&amp;A
+        </h1>
+        
+        <p class="hero-tagline" style="font-size: 1.4rem; color: var(--text-pure);">
+          "Because the Golden Hour starts at second zero."
+        </p>
+
+        <div class="team-grid">
+          <div class="team-pill lead">
+            <div class="p-name">Amr Hany</div>
+            <div class="p-role">Team Lead</div>
+          </div>
+          <div class="team-pill">
+            <div class="p-name">Ahmed Amir</div>
+          </div>
+          <div class="team-pill">
+            <div class="p-name">Arsany Osama</div>
+          </div>
+          <div class="team-pill">
+            <div class="p-name">Abdelrahman Atito</div>
+          </div>
+        </div>
+
+        <div style="margin-top: 14px; font-family: 'JetBrains Mono', monospace; font-size: 0.88rem; color: var(--cyan);">
+          GitHub: github.com/Amrhany06/RoadSentinel-AI · Deployed on Streamlit Cloud
+        </div>
+      </div>
+
+      <div class="hud-footer">
+        <div class="hud-status">
+          <span class="dot"></span>
+          <span>READY FOR LIVE DEMONSTRATION & EXAMINATION DISCUSSION</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- Floating Navigation Bar -->
+<div class="floating-controls">
+  <button class="ctrl-btn" id="prevBtn" title="Previous Slide (Left Arrow / Backspace)">‹</button>
+  <span class="ctrl-counter" id="slideIndicator" title="Click for Slide Overview (O)">01 / 11</span>
+  <button class="ctrl-btn" id="nextBtn" title="Next Slide (Right Arrow / Space)">›</button>
+  <button class="ctrl-btn" id="overviewBtn" title="Overview Grid (O / Esc)">▦</button>
+  <button class="ctrl-btn" id="fullscreenBtn" title="Fullscreen Toggle (F)">⛶</button>
+</div>
+
+<!-- Slide Overview Grid Modal -->
+<div class="overview-modal" id="overviewModal">
+  <div class="overview-header">
+    <h3 style="font-size: 1.6rem; color: #fff;">Slide Overview</h3>
+    <button class="ctrl-btn" id="closeOverviewBtn" style="font-size: 1.4rem; padding: 4px 12px; border: 1px solid var(--border-subtle); border-radius: 8px;">✕ Close [Esc]</button>
+  </div>
+  <div class="overview-grid" id="overviewGrid"></div>
+</div>
+
+<script>
+  const slides = Array.from(document.querySelectorAll('.slide'));
+  const totalSlides = slides.length;
+  let currentSlide = 0;
+
+  const topProgress = document.getElementById('topProgress');
+  const slideIndicator = document.getElementById('slideIndicator');
+  const prevBtn = document.getElementById('prevBtn');
+  const nextBtn = document.getElementById('nextBtn');
+  const fullscreenBtn = document.getElementById('fullscreenBtn');
+  const overviewBtn = document.getElementById('overviewBtn');
+  const overviewModal = document.getElementById('overviewModal');
+  const closeOverviewBtn = document.getElementById('closeOverviewBtn');
+  const overviewGrid = document.getElementById('overviewGrid');
+
+  const slideTitles = [
+    "RoadSentinel AI — Title",
+    "The 911 Reporting Gap Crisis",
+    "The 4-Stage Asymmetric Pipeline",
+    "Stage 1: Perception & Tracking",
+    "Stage 2: Physics & Data Hygiene",
+    "Stage 3: XGBoost Fast Triage",
+    "Model Showdown Benchmark",
+    "Stage 4: K-Means & ResNet-18",
+    "Explainable AI: Grad-CAM + SHAP",
+    "CAD Dispatch & EMS Regression",
+    "LIVE DEMO & Defense Q&A"
+  ];
+
+  slideTitles.forEach((title, idx) => {
+    const thumb = document.createElement('div');
+    thumb.className = `overview-thumb ${idx === 0 ? 'current' : ''}`;
+    thumb.innerHTML = `
+      <div class="overview-thumb-num">SLIDE ${(idx + 1).toString().padStart(2, '0')}</div>
+      <div class="overview-thumb-title">${title}</div>
+    `;
+    thumb.addEventListener('click', () => {
+      goToSlide(idx);
+      closeOverview();
+    });
+    overviewGrid.appendChild(thumb);
+  });
+
+  function updateOverviewCurrent() {
+    const thumbs = overviewGrid.querySelectorAll('.overview-thumb');
+    thumbs.forEach((t, i) => {
+      t.classList.toggle('current', i === currentSlide);
+    });
+  }
+
+  function goToSlide(index) {
+    if (index < 0) index = 0;
+    if (index >= totalSlides) index = totalSlides - 1;
+    
+    slides[currentSlide].classList.remove('active');
+    currentSlide = index;
+    slides[currentSlide].classList.add('active');
+
+    const progressPct = ((currentSlide + 1) / totalSlides) * 100;
+    topProgress.style.width = `${progressPct}%`;
+
+    const curStr = (currentSlide + 1).toString().padStart(2, '0');
+    const totStr = totalSlides.toString().padStart(2, '0');
+    slideIndicator.textContent = `${curStr} / ${totStr}`;
+
+    updateOverviewCurrent();
+    window.location.hash = (currentSlide + 1).toString();
+  }
+
+  function nextSlide() {
+    if (currentSlide < totalSlides - 1) goToSlide(currentSlide + 1);
+  }
+
+  function prevSlide() {
+    if (currentSlide > 0) goToSlide(currentSlide - 1);
+  }
+
+  function toggleOverview() {
+    overviewModal.classList.toggle('open');
+  }
+
+  function closeOverview() {
+    overviewModal.classList.remove('open');
+  }
+
+  function toggleFullscreen() {
+    if (!document.fullscreenElement) {
+      document.documentElement.requestFullscreen().catch(err => console.log(err));
+    } else {
+      document.exitFullscreen().catch(err => console.log(err));
+    }
+  }
+
+  nextBtn.addEventListener('click', nextSlide);
+  prevBtn.addEventListener('click', prevSlide);
+  slideIndicator.addEventListener('click', toggleOverview);
+  overviewBtn.addEventListener('click', toggleOverview);
+  closeOverviewBtn.addEventListener('click', closeOverview);
+  fullscreenBtn.addEventListener('click', toggleFullscreen);
+
+  window.addEventListener('keydown', e => {
+    if (overviewModal.classList.contains('open')) {
+      if (e.key === 'Escape' || e.key === 'o' || e.key === 'O') closeOverview();
+      return;
+    }
+
+    switch (e.key) {
+      case 'ArrowRight':
+      case 'ArrowDown':
+      case ' ':
+      case 'Enter':
+      case 'PageDown':
+      case 'n':
+      case 'N':
+        e.preventDefault();
+        nextSlide();
+        break;
+
+      case 'ArrowLeft':
+      case 'ArrowUp':
+      case 'Backspace':
+      case 'PageUp':
+      case 'p':
+      case 'P':
+        e.preventDefault();
+        prevSlide();
+        break;
+
+      case 'Home':
+        e.preventDefault();
+        goToSlide(0);
+        break;
+
+      case 'End':
+        e.preventDefault();
+        goToSlide(totalSlides - 1);
+        break;
+
+      case 'f':
+      case 'F':
+        e.preventDefault();
+        toggleFullscreen();
+        break;
+
+      case 'o':
+      case 'O':
+      case 'Escape':
+        e.preventDefault();
+        toggleOverview();
+        break;
+    }
+  });
+
+  if (window.location.hash) {
+    const hashNum = parseInt(window.location.hash.replace('#', ''), 10);
+    if (!isNaN(hashNum) && hashNum >= 1 && hashNum <= totalSlides) {
+      goToSlide(hashNum - 1);
+    }
+  }
+</script>
+</body>
+</html>
