@@ -1,0 +1,192 @@
+{
+  "split": "by source video (no video shared between train/val/test)",
+  "epochs": 3,
+  "manifest": "data\\image_split_by_video.csv",
+  "train": {
+    "n_frames": 668,
+    "n_videos": 19,
+    "n_accident_frames": 313,
+    "n_non_accident_frames": 355,
+    "confusion": {
+      "TP": 300,
+      "FP": 6,
+      "FN": 13,
+      "TN": 349
+    },
+    "accuracy": {
+      "value": 0.9715568862275449,
+      "wilson_95ci_frames": [
+        0.9560046323483711,
+        0.9817165988614927
+      ],
+      "video_bootstrap_95ci": [
+        0.949629346904156,
+        0.9889240506329114
+      ]
+    },
+    "precision": {
+      "value": 0.9803921568627451,
+      "wilson_95ci_frames": [
+        0.9578890484356758,
+        0.9909833234589934
+      ],
+      "video_bootstrap_95ci": [
+        0.9579822115762193,
+        0.9964788732394366
+      ]
+    },
+    "recall": {
+      "value": 0.9584664536741214,
+      "wilson_95ci_frames": [
+        0.9302463678242762,
+        0.9755694335968502
+      ],
+      "video_bootstrap_95ci": [
+        0.9033399364556669,
+        0.9893899204244032
+      ]
+    }
+  },
+  "val": {
+    "n_frames": 170,
+    "n_videos": 5,
+    "n_accident_frames": 79,
+    "n_non_accident_frames": 91,
+    "confusion": {
+      "TP": 30,
+      "FP": 6,
+      "FN": 49,
+      "TN": 85
+    },
+    "accuracy": {
+      "value": 0.6764705882352942,
+      "wilson_95ci_frames": [
+        0.6029188920584796,
+        0.7422231723610888
+      ],
+      "video_bootstrap_95ci": [
+        0.6145251396648045,
+        0.732484076433121
+      ]
+    },
+    "precision": {
+      "value": 0.8333333333333334,
+      "wilson_95ci_frames": [
+        0.6810920555117621,
+        0.9212955245089851
+      ],
+      "video_bootstrap_95ci": [
+        0.3684210526315789,
+        1.0
+      ]
+    },
+    "recall": {
+      "value": 0.379746835443038,
+      "wilson_95ci_frames": [
+        0.2806649525098339,
+        0.4899812884354734
+      ],
+      "video_bootstrap_95ci": [
+        0.11428571428571428,
+        0.6483516483516484
+      ]
+    }
+  },
+  "test": {
+    "n_frames": 151,
+    "n_videos": 6,
+    "n_accident_frames": 70,
+    "n_non_accident_frames": 81,
+    "confusion": {
+      "TP": 23,
+      "FP": 28,
+      "FN": 47,
+      "TN": 53
+    },
+    "accuracy": {
+      "value": 0.5033112582781457,
+      "wilson_95ci_frames": [
+        0.4244764579812074,
+        0.5819817606846773
+      ],
+      "video_bootstrap_95ci": [
+        0.3859919518674793,
+        0.6324786324786325
+      ]
+    },
+    "precision": {
+      "value": 0.45098039215686275,
+      "wilson_95ci_frames": [
+        0.32267518457710664,
+        0.5861529155136938
+      ],
+      "video_bootstrap_95ci": [
+        0.3114555148814261,
+        0.9285714285714286
+      ]
+    },
+    "recall": {
+      "value": 0.32857142857142857,
+      "wilson_95ci_frames": [
+        0.2299886923958604,
+        0.444990643554405
+      ],
+      "video_bootstrap_95ci": [
+        0.09803921568627451,
+        0.7674418604651163
+      ]
+    }
+  },
+  "grouped_cv_5fold": {
+    "n_frames": 989,
+    "n_videos": 30,
+    "n_accident_frames": 462,
+    "n_non_accident_frames": 527,
+    "confusion": {
+      "TP": 238,
+      "FP": 194,
+      "FN": 224,
+      "TN": 333
+    },
+    "accuracy": {
+      "value": 0.5773508594539939,
+      "wilson_95ci_frames": [
+        0.5463232690047582,
+        0.6077798847579742
+      ],
+      "video_bootstrap_95ci": [
+        0.48472357600476956,
+        0.6618277041382525
+      ]
+    },
+    "precision": {
+      "value": 0.5509259259259259,
+      "wilson_95ci_frames": [
+        0.5037778658448558,
+        0.5971762749405064
+      ],
+      "video_bootstrap_95ci": [
+        0.36873513977106753,
+        0.7095248447204969
+      ]
+    },
+    "recall": {
+      "value": 0.5151515151515151,
+      "wilson_95ci_frames": [
+        0.4696427373380571,
+        0.5604104057068332
+      ],
+      "video_bootstrap_95ci": [
+        0.32232653636750813,
+        0.6861809059004166
+      ]
+    },
+    "fold_accuracy": [
+      0.7336683417085427,
+      0.41621621621621624,
+      0.3787878787878788,
+      0.645,
+      0.6956521739130435
+    ]
+  }
+}

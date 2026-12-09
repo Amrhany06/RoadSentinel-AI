@@ -1,0 +1,10 @@
+{
+  "R2": 0.8011779596099942,
+  "MAE": 1.0053354524974856,
+  "RMSE": 1.2532884305094902,
+  "data": "synthetic (scripts/seed_data_generator.py)",
+  "n_train": 2800,
+  "n_test": 700,
+  "split": "random 80/20 (train_test_split, random_state=42)",
+  "baseline_mae_predict_mean": 2.301614633850469
+}

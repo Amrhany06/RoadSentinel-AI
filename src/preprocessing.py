@@ -16,7 +16,10 @@ from sklearn.compose import ColumnTransformer
 from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import MinMaxScaler, OneHotEncoder
 
-CAT_COLS = ["road_type", "weather", "time_of_day"]
+# NOTE: `road_type` was removed. The video dataset has no real road-type
+# annotation; the old extractor derived it from the label ("highway" only ever
+# appeared on accident clips), which leaked the target into the features.
+CAT_COLS = ["weather", "time_of_day"]
 NUM_COLS = ["avg_speed", "max_speed", "max_deceleration", "trajectory_variance", "max_iou"]
 ALL_FEATURE_COLS = CAT_COLS + NUM_COLS
 

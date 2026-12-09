@@ -445,8 +445,26 @@ def predict_image_deep_learning(img_bgr: np.ndarray) -> tuple[float, np.ndarray]
 # ===========================================================================
 # 1. TOP GLOBAL EXECUTIVE HEADER
 # ===========================================================================
+def _load_json(name: str):
+    path = os.path.join(MODELS_DIR, "metrics", name)
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:
+        return None
+
+
+# Honest headline metrics, written by scripts/train_models.py and scripts/train_vision_classifier.py.
+# Both are evaluated on held-out VIDEOS (no source video shared between training and evaluation).
+TRIAGE_CV = _load_json("triage_grouped_cv.json") or {}
+RESNET_METRICS = _load_json("resnet18_metrics.json") or {}
+_xgb_cv = TRIAGE_CV.get("XGBoost", {}).get("roc_auc", {})
+XGB_BADGE = f"{_xgb_cv['mean']:.2f} AUC, VIDEO CV" if _xgb_cv else "AUC N/A"
+_resnet_eval = RESNET_METRICS.get("grouped_cv_5fold") or RESNET_METRICS.get("test") or {}
+RESNET_BADGE = (f"{_resnet_eval['accuracy']['value']:.0%} ACC, UNSEEN VIDEOS" if _resnet_eval else "ACC N/A")
+
 st.markdown(
-    """
+    f"""
     <div class="command-header">
         <div>
             <div class="brand-title">
@@ -462,10 +480,10 @@ st.markdown(
                 4-STAGE PIPELINE ONLINE
             </div>
             <div style="background:#0F172A; border:1px solid #334155; padding:6px 12px; border-radius:9999px; font-size:0.75rem; font-family:'JetBrains Mono'; color:#38BDF8;">
-                XGBOOST (0.87 AUC)
+                XGBOOST ({XGB_BADGE})
             </div>
             <div style="background:#0F172A; border:1px solid #334155; padding:6px 12px; border-radius:9999px; font-size:0.75rem; font-family:'JetBrains Mono'; color:#34D399;">
-                RESNET-18 (95.0% ACC)
+                RESNET-18 ({RESNET_BADGE})
             </div>
         </div>
     </div>
@@ -509,14 +527,12 @@ with col_stream:
         if cached_ann and os.path.exists(cached_ann):
             annotated_video_path = cached_ann
 
-        c_e1, c_e2, c_e3 = st.columns(3)
+        c_e1, c_e2 = st.columns(2)
         with c_e1:
-            road_type = st.selectbox("Roadway Class", ["highway", "urban", "rural"], index=0, key="c_road")
+            weather = st.selectbox("Atmosphere", ["clear", "rain", "fog"], index=0, key="c_wx")
         with c_e2:
-            weather = st.selectbox("Atmosphere", ["clear", "rain", "fog", "night"], index=0, key="c_wx")
-        with c_e3:
             time_of_day = st.selectbox("Lighting", ["day", "night"], index=0, key="c_time")
-        context = {"road_type": road_type, "weather": weather, "time_of_day": time_of_day}
+        context = {"weather": weather, "time_of_day": time_of_day}
 
         btn_analyze = st.button("⚡ AUDIT TELEMETRY & RUN PIPELINE", type="primary", use_container_width=True)
         if btn_analyze:
@@ -563,7 +579,7 @@ with col_stream:
                 st.info("Select a camera feed above.")
 
     elif "Real Incident Photo" in mode:
-        st.info("Select any verified real-world incident from the 989-image test dataset:")
+        st.info("Select a frame from the 989-frame accident image dataset (frames come from ~30 source videos):")
         img_choice = st.selectbox("Select Test Image Capture", list(DATASET_SAMPLES.keys()))
         img_path = DATASET_SAMPLES[img_choice]
 
@@ -638,7 +654,7 @@ with col_stream:
                     pipe = get_pipeline()
                     if pipe:
                         with st.spinner("Processing video through YOLOv8 + Triage ML..."):
-                            res = pipe.run(raw_video_path, {"road_type": "highway", "weather": "clear", "time_of_day": "day"})
+                            res = pipe.run(raw_video_path, {"weather": "clear", "time_of_day": "day"})
                             st.session_state.last_result = res
                             st.toast("Live Upload Processed!", icon="✅")
             else:
@@ -772,7 +788,7 @@ with col_t1:
             </div>
             <div class="metric-panel">
                 <div class="metric-panel-num" style="color:#38BDF8;">{f"{eta:.1f}m" if is_incident else "N/A"}</div>
-                <div class="metric-panel-label">EMS ETA</div>
+                <div class="metric-panel-label">EMS ETA (synthetic model)</div>
             </div>
         </div>
         """,
@@ -874,49 +890,54 @@ with col_xai_left:
 with col_xai_right:
     st.markdown('<div class="bento-card-title">🏆 5. Dual-Engine Machine Learning & Vision Leaderboard</div>', unsafe_allow_html=True)
     
-    # Highlight Card: ResNet-18
-    st.markdown(
-        """
-        <div style="background: linear-gradient(135deg, #0F172A 0%, #1E293B 100%); border: 1px solid #38BDF8; border-radius: 10px; padding: 14px 18px; margin-bottom: 12px;">
-            <div style="display:flex; justify-content:space-between; align-items:center;">
-                <div>
-                    <span style="font-size:1.05rem; font-weight:800; color:#F8FAFC;">🔥 ResNet-18 Deep Vision Classifier</span>
-                    <span style="background:rgba(56,189,248,0.2); color:#38BDF8; border:1px solid #38BDF8; font-size:0.70rem; font-weight:700; padding:2px 6px; border-radius:4px; margin-left:8px; font-family:'JetBrains Mono';">TEST SET</span>
-                </div>
-                <div style="font-family:'JetBrains Mono'; font-size:1.25rem; font-weight:800; color:#34D399;">95.0% ACCURACY</div>
-            </div>
-            <div style="display:grid; grid-template-columns: repeat(4, 1fr); gap:8px; margin-top:10px; text-align:center;">
-                <div style="background:#0B0F19; border:1px solid #334155; border-radius:6px; padding:6px;">
-                    <div style="font-family:'JetBrains Mono'; font-size:1.05rem; font-weight:700; color:#38BDF8;">95.0%</div>
-                    <div style="font-size:0.65rem; color:#94A3B8;">ACCURACY</div>
-                </div>
-                <div style="background:#0B0F19; border:1px solid #334155; border-radius:6px; padding:6px;">
-                    <div style="font-family:'JetBrains Mono'; font-size:1.05rem; font-weight:700; color:#34D399;">100.0%</div>
-                    <div style="font-size:0.65rem; color:#94A3B8;">PRECISION</div>
-                </div>
-                <div style="background:#0B0F19; border:1px solid #334155; border-radius:6px; padding:6px;">
-                    <div style="font-family:'JetBrains Mono'; font-size:1.05rem; font-weight:700; color:#FBBF24;">89.4%</div>
-                    <div style="font-size:0.65rem; color:#94A3B8;">RECALL</div>
-                </div>
-                <div style="background:#0B0F19; border:1px solid #334155; border-radius:6px; padding:6px;">
-                    <div style="font-family:'JetBrains Mono'; font-size:1.05rem; font-weight:700; color:#A78BFA;">0.944</div>
-                    <div style="font-size:0.65rem; color:#94A3B8;">F1 SCORE</div>
-                </div>
-            </div>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
+    # Highlight Card: ResNet-18 (numbers come from models/metrics/resnet18_metrics.json)
+    def _fmt_metric(m, key):
+        v = m.get(key, {})
+        if not v:
+            return "N/A", ""
+        lo, hi = v.get("video_bootstrap_95ci", [float("nan")] * 2)
+        return f"{v['value']:.1%}", f"95% CI {lo:.0%}–{hi:.0%}"
 
-    # Classical ML Table
-    csv_metrics = os.path.join(MODELS_DIR, "metrics", "metrics_summary.csv")
-    if os.path.exists(csv_metrics):
-        m_df = pd.read_csv(csv_metrics)
-        st.dataframe(
-            m_df.style.highlight_max(axis=0, subset=["Accuracy", "Precision", "Recall", "F1 Score", "ROC-AUC", "PR-AUC"]),
-            use_container_width=True,
-            height=145,
+    if _resnet_eval:
+        scope = ("5-FOLD CV · HELD-OUT VIDEOS" if RESNET_METRICS.get("grouped_cv_5fold") else "HELD-OUT TEST VIDEOS")
+        cells = ""
+        for key, color in [("accuracy", "#38BDF8"), ("precision", "#34D399"), ("recall", "#FBBF24")]:
+            val, ci = _fmt_metric(_resnet_eval, key)
+            cells += (
+                f'<div style="background:#0B0F19; border:1px solid #334155; border-radius:6px; padding:6px;">'
+                f'<div style="font-family:JetBrains Mono, monospace; font-size:1.05rem; font-weight:700; color:{color};">{val}</div>'
+                f'<div style="font-size:0.65rem; color:#94A3B8;">{key.upper()}<br>{ci}</div></div>'
+            )
+        st.markdown(
+            f"""
+            <div style="background: linear-gradient(135deg, #0F172A 0%, #1E293B 100%); border: 1px solid #38BDF8; border-radius: 10px; padding: 14px 18px; margin-bottom: 12px;">
+                <div style="display:flex; justify-content:space-between; align-items:center;">
+                    <div>
+                        <span style="font-size:1.05rem; font-weight:800; color:#F8FAFC;">🔥 ResNet-18 Deep Vision Classifier</span>
+                        <span style="background:rgba(56,189,248,0.2); color:#38BDF8; border:1px solid #38BDF8; font-size:0.70rem; font-weight:700; padding:2px 6px; border-radius:4px; margin-left:8px; font-family:'JetBrains Mono';">{scope}</span>
+                    </div>
+                </div>
+                <div style="display:grid; grid-template-columns: repeat(3, 1fr); gap:8px; margin-top:10px; text-align:center;">{cells}</div>
+                <div style="font-size:0.7rem; color:#94A3B8; margin-top:8px;">{_resnet_eval.get('n_frames', '?')} frames from {_resnet_eval.get('n_videos', '?')} videos; CIs resample whole videos.</div>
+            </div>
+            """,
+            unsafe_allow_html=True,
         )
+
+    # Classical ML triage leaderboard: repeated 5-fold CV grouped by video
+    if TRIAGE_CV:
+        rows = []
+        for name, r in TRIAGE_CV.items():
+            rows.append({
+                "Model": name,
+                "ROC-AUC": f"{r['roc_auc']['mean']:.3f} ± {r['roc_auc']['std']:.3f}",
+                "Accuracy": round(r["accuracy"]["mean"], 3),
+                "Precision": round(r["precision"]["mean"], 3),
+                "Recall": round(r["recall"]["mean"], 3),
+                "Train ROC-AUC": round(r["train_roc_auc"]["mean"], 3),
+            })
+        st.caption("Triage classifiers — 10× repeated 5-fold CV grouped by video (136 videos)")
+        st.dataframe(pd.DataFrame(rows), use_container_width=True, height=180, hide_index=True)
 
     # Expandable Diagnostic Plots
     with st.expander("🔬 View Diagnostic Curves (ROC, PR Curves, Confusion Matrices, Regressor Fit)"):
@@ -924,10 +945,10 @@ with col_xai_right:
         with p_c1:
             roc_path = os.path.join(MODELS_DIR, "metrics", "roc_curves_comparison.png")
             if os.path.exists(roc_path):
-                st.image(roc_path, caption="ROC Curves (SVM, RF, XGBoost)", use_container_width=True)
+                st.image(roc_path, caption="ROC Curves on one 28-video split (see CV table for headline numbers)", use_container_width=True)
             res_cm = os.path.join(MODELS_DIR, "metrics", "resnet18_confusion_matrix.png")
             if os.path.exists(res_cm):
-                st.image(res_cm, caption="ResNet-18 Confusion Matrix (Test Split)", use_container_width=True)
+                st.image(res_cm, caption="ResNet-18 Confusion Matrix (held-out test videos)", use_container_width=True)
         with p_c2:
             pr_path = os.path.join(MODELS_DIR, "metrics", "pr_curves_comparison.png")
             if os.path.exists(pr_path):
