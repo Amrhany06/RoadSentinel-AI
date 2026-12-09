@@ -115,7 +115,6 @@ def summarize_video_features(motion_df: pd.DataFrame, iou_df: pd.DataFrame, cont
     src.preprocessing.ALL_FEATURE_COLS exactly.
     """
     row = {
-        "road_type": context.get("road_type", "highway"),
         "weather": context.get("weather", "clear"),
         "time_of_day": context.get("time_of_day", "day"),
         "avg_speed": float(motion_df["avg_speed"].mean()) if len(motion_df) else 0.0,

@@ -90,10 +90,9 @@ def extract_features_from_all_videos(
 
         time_of_day = "night" if luminance < 65.0 else "day"
         weather = "fog" if contrast < 25.0 else ("clear" if luminance > 80.0 else "rain")
-        road_type = "highway" if is_accident and idx % 2 == 0 else "urban"
-
+        # No road-type annotation exists for these videos, so road_type is not a
+        # feature. (It used to be derived from the label, which leaked the target.)
         context = {
-            "road_type": road_type,
             "weather": weather,
             "time_of_day": time_of_day,
         }

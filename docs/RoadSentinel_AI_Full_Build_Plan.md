@@ -335,7 +335,7 @@ from sklearn.preprocessing import OneHotEncoder, MinMaxScaler
 from sklearn.model_selection import train_test_split
 import pandas as pd
 
-CAT_COLS = ["road_type", "weather", "time_of_day"]
+CAT_COLS = ["weather", "time_of_day"]  # road_type dropped in the built system: no real source, and the extractor derived it from the label
 NUM_COLS = ["avg_speed", "max_speed", "max_deceleration", "trajectory_variance", "max_iou"]
 
 def split_first(df: pd.DataFrame, label_col: str = "is_accident"):
@@ -810,6 +810,8 @@ README.md should include: problem statement, architecture diagram, dataset sourc
 ---
 
 ## 21. Gap-Closure: Regression Module — Emergency Response Time
+
+> ⚠️ **Status as built:** the real NYC dataset below was never downloaded. The shipped `data/nyc_ems_response.csv` is **synthetic**, produced by `scripts/seed_data_generator.py::generate_ems_response_data()` (formula + Gaussian noise). The trained response-time model and its metrics (R² 0.80, MAE 1.01 min) describe that synthetic data only.
 
 The original plan treated regression as an optional add-on. A syllabus review flagged it as a required, load-bearing module, not an afterthought — and honestly, none of the accident-video datasets in §3 (CADP/CCD/DoTA/Kaggle) contain real response-time labels, so this module needs its own dataset.
 
