@@ -75,6 +75,20 @@ Features: `weather`, `time_of_day` (one-hot) and `avg_speed`, `max_speed`, `max_
 
 All four models lie within one standard deviation of each other on 136 videos. The tree models overfit heavily (train ROC-AUC ≈ 1.0). XGBoost is kept as the deployed gate for speed and SHAP support, not because it scored best. Source: `models/metrics/triage_grouped_cv.json`.
 
+#### Outside videos: the 0.78 does not carry over
+The scores above come from held-out videos of the **same dataset**. In December 2026 the shipped models were also run on footage from other sources, none of it used in training:
+
+| Outside test set | Clips (crash / normal) | XGBoost ROC-AUC (95% CI) | Crashes caught | False alarms | Random Forest / SVM ROC-AUC |
+|---|---|---|---|---|---|
+| [Australian dashcams](https://huggingface.co/datasets/qutegocentric/Australian_Roads_Dashcam_Driving) + [UniData samples](https://huggingface.co/datasets/UniDataPro/car-accident-video), converted to 30 fps | 43 (27 / 16) | **0.51** (0.32–0.68) | 8 / 27 | 4 / 16 | 0.38 / 0.45 |
+| Random sample of the [Car Crash Dataset](https://github.com/Cogito2012/CarCrashDataset), 10 fps | 200 (100 / 100) | **0.53** (0.44–0.61) | 4 / 100 | 3 / 100 | 0.50 / 0.56 |
+
+An AUC of 0.5 is guessing, so **the triage model does not yet recognise crashes in new footage**. Treat this project as an end-to-end prototype, not a working crash detector.
+
+* The 43-clip set is small, and its Australian clips come from only two source videos. The 200-clip set is at 10 fps, and the model is sensitive to frame rate: on half of its own training clips it catches 31 of 34 crashes at full frame rate but only 4 of 34 at 10 fps.
+* Likely causes: only 136 training clips; every crash clip is a motorcycle crash while most normal clips are car dashcams; simple box-motion features; and YOLOv8n often loses vehicles at the moment of impact.
+* Tracker state used to carry over from one video to the next, which made scores depend on run order. That is fixed, and the outside results above were measured after the fix. The cross-validation table was measured before it; re-extracting the features with the fix gave XGBoost 0.81 ± 0.11 (4 repeats).
+
 ### 2. Deep Learning Vision Backbone (PyTorch ResNet-18): experimental
 * **Data:** 989 frames (462 Accident / 527 Non Accident) from 30 source videos of a public Kaggle CCTV accident dataset (`data/accident_images/`).
 * **Training:** ImageNet-pretrained ResNet-18, early layers frozen, `layer4` + new `nn.Linear(512, 2)` head fine-tuned for **3 epochs** (Adam, lr 1e-4).
@@ -196,7 +210,7 @@ python scripts/train_vision_classifier.py
 |---|---|---|
 | **Accident frames** (`data/accident_images/`, 989 frames from ~30 CCTV videos, public Kaggle dataset) | Real | ResNet-18 + Grad-CAM |
 | **Motorcycle dashcam videos** (136 clips: 68 crash / 68 normal) → `data/engineered_features.csv` | Real | YOLOv8 + ByteTrack features, triage classifiers |
-| **Demo clips** (`demo/clip_*.mp4`) | Synthetic renders (`scripts/seed_data_generator.py`) | Dashboard demo |
+| **Demo clips** (`demo/real_crash.mp4`, `demo/normal_motorway.mp4`) | Real, reusable footage ([credits](demo/CREDITS.md)), not used in training | Dashboard demo |
 | **EMS dispatch records** (`data/nyc_ems_response.csv`) | **Synthetic**, NYC EMS schema | Response-time regressor |
 | **Accident coordinates** (`data/us_accidents_sample.csv`) | **Synthetic**, US-Accidents schema | Hotspot clustering |
 
