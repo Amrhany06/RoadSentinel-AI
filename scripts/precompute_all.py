@@ -1,9 +1,8 @@
 """Standalone runner for offline demo cache precomputation.
 
 Runs RoadSentinelPipeline on all curated demo clips:
-- "Clear collision"
-- "Near-miss"
-- "Normal traffic"
+- "Real crash"
+- "Normal motorway"
 
 Outputs JSON results and annotated MP4 clips into demo/precomputed/.
 """
@@ -16,7 +15,6 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")
 
 import joblib
 
-from scripts.seed_data_generator import generate_all
 from src.dispatch_service import create_ticket
 from src.pipeline import RoadSentinelPipeline
 from src.precompute import precompute_demo_cache
@@ -27,11 +25,6 @@ def run_precompute():
     print("=" * 60)
     print("       ROADSENTINEL AI — OFFLINE DEMO CACHE RUNNER       ")
     print("=" * 60)
-
-    # Ensure demo clips exist
-    if not (os.path.exists("demo/clip_1.mp4") and os.path.exists("demo/clip_2.mp4") and os.path.exists("demo/clip_3.mp4")):
-        print("Demo clips missing. Generating synthetic clips...")
-        generate_all()
 
     # Load trained models
     triage_path = "models/xgb_triage_pipeline.joblib"  # same triage model the app runs live
@@ -79,14 +72,16 @@ def run_precompute():
         dispatch_tier_threshold=4,
     )
 
+    # Real footage, credited in demo/CREDITS.md. Each clip runs with its real conditions,
+    # which must match its "context" in app.py's SAMPLE_CLIPS.
     sample_clips = {
-        "Clear collision": "demo/clip_1.mp4",
-        "Near-miss": "demo/clip_2.mp4",
-        "Normal traffic": "demo/clip_3.mp4",
+        "Real crash": ("demo/real_crash.mp4", {"weather": "clear", "time_of_day": "night"}),
+        "Normal motorway": ("demo/normal_motorway.mp4", {"weather": "clear", "time_of_day": "day"}),
     }
-    default_context = {"weather": "clear", "time_of_day": "day"}
-
-    precompute_demo_cache(pipeline, sample_clips, default_context, cache_dir="demo/precomputed")
+    for name, (clip_path, context) in sample_clips.items():
+        if not os.path.exists(clip_path):
+            raise FileNotFoundError(f"Demo clip missing: {clip_path}. Restore it from git.")
+        precompute_demo_cache(pipeline, {name: clip_path}, context, cache_dir="demo/precomputed")
     print("\n[Done] Offline demo cache is populated and ready for instant judging presentation.")
 
 

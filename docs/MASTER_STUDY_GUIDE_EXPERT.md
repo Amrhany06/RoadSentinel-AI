@@ -209,7 +209,7 @@ Without YOLOv8, the system has no perception of the physical objects traversing 
 - **YOLOv8 Nano vs. YOLOv8 Extra-Large (X)**: YOLOv8x contains 68 million parameters and requires a high-end dedicated GPU. YOLOv8n contains only 3.2 million parameters and runs effortlessly on low-cost municipal edge hardware with minimal loss in vehicle detection recall.
 
 #### 6. 🔢 Concrete Real-World Walkthrough (With Project Numbers)
-1. Video feed `demo/clip_1.mp4` passes Frame 45 ($640 \times 360$ pixels) into `yolov8n.pt`.
+1. An example video feed passes Frame 45 ($640 \times 360$ pixels) into `yolov8n.pt`.
 2. YOLO detects Car A (`class 2`, confidence $0.91$, box `[120, 140, 260, 220]`) and Motorcycle B (`class 3`, confidence $0.87$, box `[240, 150, 310, 210]`).
 3. Centroids are computed: Car A at `(190, 180)`, Motorcycle B at `(275, 180)`.
 4. Irrelevant background objects (e.g. roadside trees, sky) produce zero detections. Structured coordinate arrays are handed directly to the Multi-Object Tracker.
@@ -1145,9 +1145,8 @@ A demo-safe architectural cache (`src/precompute.py`) designed to ensure that du
 
 #### 2. ⚙️ What It Does (Core Mechanics & How It Works)
 - Pre-runs the entire pipeline offline on curated representative scenarios:
-  1. `Clear collision` (`demo/clip_1.mp4`)
-  2. `Near-miss` (`demo/clip_2.mp4`)
-  3. `Normal traffic` (`demo/clip_3.mp4`)
+  1. `Real crash` (`demo/real_crash.mp4`)
+  2. `Normal motorway` (`demo/normal_motorway.mp4`)
 - Persists complete output dictionaries in `demo/precomputed/{name}.json` and pre-rendered annotated videos in `demo/precomputed/{name}_annotated.mp4`.
 - In `app.py`, when a user selects a fast demo preset, `load_cached_result()` loads the cached telemetry instantaneously, guaranteeing a flawless presentation experience.
 

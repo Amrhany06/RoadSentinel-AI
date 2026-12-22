@@ -1,0 +1,43 @@
+{
+  "accident_probability": 0.7329,
+  "stage": "reasoned",
+  "triage_passed": true,
+  "sample_frame_path": "demo/real_crash_frame.jpg",
+  "annotated_video_path": "demo/precomputed/Real crash_annotated.mp4",
+  "telemetry": {
+    "is_static": false,
+    "vehicles_detected": 6,
+    "avg_speed": 5.3,
+    "max_speed": 16.0,
+    "max_deceleration": -2.5,
+    "trajectory_variance": 8.049220646373851e-05,
+    "max_iou": 0.0
+  },
+  "cluster_id": 0,
+  "severity_tier": 3,
+  "confidence": 0.83,
+  "vehicle_damage_assessment": "Moderate collision damage to front quarter panels and bumper assembly; airbags potentially deployed.",
+  "lane_blockage": true,
+  "hazard_indicators": [
+    "lane_obstruction",
+    "minor_fluid_spill"
+  ],
+  "recommended_action": "Dispatch municipal emergency response unit, tow vehicle, and traffic routing support.",
+  "explanation": "Telemetry indicates an active collision with moderate kinetic deceleration (-2.5 m/s^2) and bounding-box overlap of 0.00. Incident requires emergency triage and partial lane diversion.",
+  "provider": "Local Strategic Reasoner (Deterministic Fallback)",
+  "predicted_response_minutes": 15.0,
+  "timings": {
+    "perception_sec": 1.936,
+    "triage_sec": 0.043,
+    "reasoning_sec": 0.118,
+    "dispatch_sec": 0.046,
+    "total_sec": 2.663
+  },
+  "precomputed": {
+    "triage_model": "XGBoost",
+    "context": {
+      "weather": "clear",
+      "time_of_day": "night"
+    }
+  }
+}

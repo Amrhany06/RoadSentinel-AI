@@ -76,7 +76,9 @@ class RoadSentinelPipeline:
         if render_annotated:
             if annotated_video_path is None:
                 annotated_video_path = video_path.replace(".mp4", "_annotated.mp4")
-            annotated_path = annotate_video(video_path, annotated_video_path, tracks_df, accident_prob)
+            annotated_path = annotate_video(
+                video_path, annotated_video_path, tracks_df, round(accident_prob, 4)  # same rounding as the result card
+            )
 
         # Extract representative keyframe for reasoning and XAI
         if not sample_frame_path:

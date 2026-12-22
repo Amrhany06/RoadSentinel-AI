@@ -1,9 +1,8 @@
 """Demo-Safe Architecture (Build Plan §26).
 
 Precomputes offline inferences and annotated videos for curated demo clips:
-- "Clear collision"
-- "Near-miss"
-- "Normal traffic"
+- "Real crash"
+- "Normal motorway"
 
 Caches JSON results in demo/precomputed/ and annotated MP4s so Streamlit Cloud
 runs with zero latency and zero risk of live GPU/model timeouts during judging.

@@ -111,7 +111,7 @@ def extract_tracks(video_path: str, conf: float = 0.25, vid_stride: int = 2) -> 
             conf=conf,
             classes=VEHICLE_CLASS_IDS,
             tracker="bytetrack.yaml",
-            persist=True,
+            persist=False,  # start every video with an empty tracker, or scores depend on what ran before
             imgsz=480,
             vid_stride=vid_stride,
             stream=True,
@@ -159,7 +159,7 @@ def annotate_video(
     output_path: str,
     tracks_df: pd.DataFrame,
     accident_prob: float = 0.0,
-    fps: int = 25,
+    fps: float | None = None,
 ) -> str:
     """Render an annotated MP4 video with track bounding boxes, IDs, and a telemetry HUD."""
     os.makedirs(os.path.dirname(output_path), exist_ok=True)
@@ -167,6 +167,7 @@ def annotate_video(
     if not cap.isOpened():
         raise IOError(f"Cannot open video {video_path}")
 
+    fps = fps or cap.get(cv2.CAP_PROP_FPS) or 25  # keep the source speed
     width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH)) or 640
     height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT)) or 360
     fourcc = cv2.VideoWriter_fourcc(*"mp4v")
@@ -228,8 +229,8 @@ def annotate_video(
             "-i", output_path,
             "-c:v", "libx264",
             "-pix_fmt", "yuv420p",
-            "-preset", "ultrafast",
-            "-crf", "23",
+            "-preset", "veryfast",
+            "-crf", "26",
             h264_temp,
         ]
         res = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

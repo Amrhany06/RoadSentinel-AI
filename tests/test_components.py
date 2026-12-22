@@ -34,7 +34,7 @@ class TestRoadSentinelComponents(unittest.TestCase):
             dispatch_fn=lambda **_: {},
         )
         with tempfile.TemporaryDirectory() as tmp:
-            for name, clip in {"Clear collision": "clip_1", "Near-miss": "clip_2", "Normal traffic": "clip_3"}.items():
+            for name, clip in {"Real crash": "real_crash", "Normal motorway": "normal_motorway"}.items():
                 cached = load_cached_result(name)
                 live = pipe.run(
                     os.path.join(BASE_DIR, "demo", f"{clip}.mp4"), cached["precomputed"]["context"],
@@ -43,6 +43,15 @@ class TestRoadSentinelComponents(unittest.TestCase):
                 self.assertAlmostEqual(cached["accident_probability"], live["accident_probability"], places=3)
                 self.assertEqual(cached["telemetry"], live["telemetry"])
                 self.assertNotIn("\\", cached["annotated_video_path"])
+
+    def test_tracks_do_not_depend_on_earlier_videos(self):
+        """The tracker must start empty for every video, or scores change with run order."""
+        from src.detection import extract_tracks
+
+        clip = os.path.join(BASE_DIR, "demo", "real_crash.mp4")
+        first = extract_tracks(clip)
+        self.assertGreater(len(first), 0)
+        pd.testing.assert_frame_equal(first, extract_tracks(clip))
 
     def test_feature_engineering_motion(self):
         tracks = pd.DataFrame([
@@ -92,7 +101,7 @@ class TestRoadSentinelComponents(unittest.TestCase):
             "max_deceleration": -65.0,
             "cluster": 2,
         }
-        frame_path = "demo/clip_1_frame.jpg"
+        frame_path = "demo/real_crash_frame.jpg"
         res = reason_about_clip(frame_path, features)
         self.assertIn("severity_tier", res)
         self.assertIn("explanation", res)

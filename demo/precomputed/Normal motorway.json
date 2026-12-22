@@ -1,0 +1,28 @@
+{
+  "accident_probability": 0.1625,
+  "stage": "triage_only",
+  "triage_passed": false,
+  "sample_frame_path": "demo/normal_motorway_frame.jpg",
+  "annotated_video_path": "demo/precomputed/Normal motorway_annotated.mp4",
+  "telemetry": {
+    "is_static": false,
+    "vehicles_detected": 113,
+    "avg_speed": 5.3,
+    "max_speed": 31.7,
+    "max_deceleration": -75.1,
+    "trajectory_variance": 0.00445114838108697,
+    "max_iou": 0.99
+  },
+  "timings": {
+    "perception_sec": 10.359,
+    "triage_sec": 0.007,
+    "total_sec": 12.854
+  },
+  "precomputed": {
+    "triage_model": "XGBoost",
+    "context": {
+      "weather": "clear",
+      "time_of_day": "day"
+    }
+  }
+}

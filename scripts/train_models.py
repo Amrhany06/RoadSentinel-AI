@@ -165,12 +165,12 @@ def run_training_pipeline(data_dir: str = "data", models_dir: str = "models", de
         print(f"[XAI Note] SHAP calculation deferred: {e}")
 
     # Generate sample Grad-CAM heatmap on demo frame
-    sample_frame = os.path.join(demo_dir, "clip_1_frame.jpg")
+    sample_frame = os.path.join(demo_dir, "real_crash_frame.jpg")
     if os.path.exists(sample_frame):
         frame_bgr = cv2.imread(sample_frame)
         explain_frame_gradcam(
             frame_bgr,
-            save_path=os.path.join(demo_dir, "precomputed", "gradcam", "clip_1_gradcam.png"),
+            save_path=os.path.join(demo_dir, "precomputed", "gradcam", "Real crash_gradcam.png"),
         )
 
     print("\n" + "=" * 60)

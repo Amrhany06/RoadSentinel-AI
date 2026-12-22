@@ -235,11 +235,6 @@ def generate_all():
     generate_tabular_features()
     generate_ems_response_data()
     generate_spatial_hotspots_data()
-
-    print("\n=== Generating Curated Demo Video Clips ===")
-    generate_synthetic_video_clip("demo/clip_1.mp4", scenario="collision")
-    generate_synthetic_video_clip("demo/clip_2.mp4", scenario="near_miss")
-    generate_synthetic_video_clip("demo/clip_3.mp4", scenario="normal")
     print("=== All Seed Assets Generated Successfully ===")
 
 

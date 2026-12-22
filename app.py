@@ -272,23 +272,23 @@ DEMO_DIR = os.path.join(BASE_DIR, "demo")
 DATASET_DIR = os.path.join(BASE_DIR, "data", "accident_images")
 
 SAMPLE_CLIPS = {
-    "⚡ Fast Demo 01 | Simulated Collision (drawn animation)": {
-        "file": os.path.join(DEMO_DIR, "clip_1.mp4"),
-        "cache_id": "Clear collision",
-        "type": "Clear collision",
-        "desc": "Drawn animation of two vehicles colliding. Not real footage.",
+    # Free-to-reuse footage; credits in demo/CREDITS.md
+    "⚡ Fast Demo 01 | Real Crash, traffic camera (Adana, Turkey)": {
+        "file": os.path.join(DEMO_DIR, "real_crash.mp4"),
+        "cache_id": "Real crash",
+        "type": "Real crash",
+        "context": {"weather": "clear", "time_of_day": "night"},
+        "desc": "Real police traffic-camera footage: a car hits a motorcyclist at night. "
+        "The clip is flagged, but the detector loses both vehicles at the moment of impact, so the score comes mostly "
+        "from other traffic. Not evidence that the model recognises crashes.",
     },
-    "⚡ Fast Demo 02 | Simulated Near-Miss (drawn animation)": {
-        "file": os.path.join(DEMO_DIR, "clip_2.mp4"),
-        "cache_id": "Near-miss",
-        "type": "Near-miss",
-        "desc": "Drawn animation of a swerve without contact. Not real footage.",
-    },
-    "⚡ Fast Demo 03 | Simulated Normal Traffic (drawn animation)": {
-        "file": os.path.join(DEMO_DIR, "clip_3.mp4"),
-        "cache_id": "Normal traffic",
-        "type": "Normal traffic",
-        "desc": "Drawn animation of two vehicles passing normally. Not real footage.",
+    "⚡ Fast Demo 02 | Real Normal Traffic (A40 motorway, Germany)": {
+        "file": os.path.join(DEMO_DIR, "normal_motorway.mp4"),
+        "cache_id": "Normal motorway",
+        "type": "Normal motorway",
+        "context": {"weather": "clear", "time_of_day": "day"},
+        "desc": "Real footage of ordinary motorway traffic filmed from a bridge. "
+        "The model never saw it in training. One example, not a measure of accuracy.",
     },
     "🏍️ Real Video Crash #1 | High-Impact Crash (accident_000.mp4)": {
         "file": "data/motorcycle_accident_videos/train/train/accident_000.mp4",
@@ -340,7 +340,7 @@ DATASET_SAMPLES = {
 # ---------------------------------------------------------------------------
 if "last_result" not in st.session_state or st.session_state.last_result is None:
     try:
-        st.session_state.last_result = load_cached_result("Clear collision")
+        st.session_state.last_result = load_cached_result("Real crash")
     except Exception:
         st.session_state.last_result = None
 
@@ -518,6 +518,10 @@ with col_stream:
         if st.session_state.get("result_feed") != feed_key:
             st.session_state.result_feed = feed_key
             st.session_state.last_result = load_cached_result(cache_id) if cache_id else None
+            feed_context = SAMPLE_CLIPS.get(feed_key, {}).get("context")
+            if feed_context:  # start on the clip's real conditions, which is what the cache was built with
+                st.session_state.c_wx = feed_context["weather"]
+                st.session_state.c_time = feed_context["time_of_day"]
 
     if "CCTV Feeds" in mode:
         cctv_choice = st.selectbox("Select Active Surveillance Camera Feed", list(SAMPLE_CLIPS.keys()), index=0)
@@ -535,9 +539,9 @@ with col_stream:
 
         c_e1, c_e2 = st.columns(2)
         with c_e1:
-            weather = st.selectbox("Atmosphere", ["clear", "rain", "fog"], index=0, key="c_wx")
+            weather = st.selectbox("Atmosphere", ["clear", "rain", "fog"], key="c_wx")
         with c_e2:
-            time_of_day = st.selectbox("Lighting", ["day", "night"], index=0, key="c_time")
+            time_of_day = st.selectbox("Lighting", ["day", "night"], key="c_time")
         context = {"weather": weather, "time_of_day": time_of_day}
 
         btn_analyze = st.button("⚡ AUDIT TELEMETRY & RUN PIPELINE", type="primary", use_container_width=True)
@@ -834,7 +838,7 @@ with col_t2:
     with k_col3:
         st.metric("Max Bounding Overlap", "N/A (Static)" if is_static else f"IoU: {tel.get('max_iou', 0.0):.2f}")
     with k_col4:
-        st.metric("Kinematic State", "Static Frame" if is_static else "30 FPS Dynamic")
+        st.metric("Kinematic State", "Static Frame" if is_static else "Dynamic")
 
 with col_t3:
     st.markdown('<div style="font-size:0.78rem; font-weight:700; color:#94A3B8; text-transform:uppercase; letter-spacing:0.06em; margin-bottom:10px; font-family:\'JetBrains Mono\';">Diagnostic Rationale & CAD Ticket</div>', unsafe_allow_html=True)
@@ -876,6 +880,9 @@ with col_t3:
         elif no_vehicles:
             card = ("NO VEHICLES DETECTED", "NOT ASSESSED",
                     "YOLOv8 found no vehicles, so the score only reflects empty motion data. It says nothing about whether the road is safe.")
+        elif is_incident:
+            card = ("INCIDENT FLAGGED", f"TIER {tier} · NO TICKET",
+                    "The score is above the 50% alert line, but tickets are only created from severity tier 4.")
         else:
             card = ("NO ALERT", "BELOW 50%", "The score is below the alert threshold, so no ticket was created.")
         st.markdown(
