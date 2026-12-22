@@ -115,7 +115,7 @@ def explain_frame_gradcam(
 
     try:
         from pytorch_grad_cam.utils.model_targets import ClassifierOutputTarget
-        targets = [ClassifierOutputTarget(1)]
+        targets = [ClassifierOutputTarget(0)]
         grayscale_cam = cam(input_tensor=tensor_img, targets=targets)[0]
     except Exception:
         grayscale_cam = cam(input_tensor=tensor_img, targets=None)[0]
