@@ -92,6 +92,7 @@ class RoadSentinelPipeline:
             "annotated_video_path": annotated_path,
             "telemetry": {
                 "is_static": False,
+                "vehicles_detected": int(tracks_df["track_id"].nunique()) if len(tracks_df) else 0,
                 "avg_speed": round(float(row_df["avg_speed"].iloc[0]), 1),
                 "max_speed": round(float(row_df["max_speed"].iloc[0]), 1),
                 "max_deceleration": round(float(row_df["max_deceleration"].iloc[0]), 1),

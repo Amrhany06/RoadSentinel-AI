@@ -200,13 +200,14 @@ def annotate_video(
             cv2.putText(frame, label, (x1, max(15, y1 - 6)), cv2.FONT_HERSHEY_SIMPLEX, 0.45, box_color, 1)
 
         # Draw Top HUD Banner
-        banner_color = (30, 30, 180) if is_alert else (40, 120, 40)
+        if is_alert:
+            banner_color, status = (30, 30, 180), "INCIDENT FLAGGED"
+        elif tracks_df.empty:
+            banner_color, status = (90, 90, 90), "NO VEHICLES DETECTED"
+        else:
+            banner_color, status = (40, 120, 40), "NO ALERT"
         cv2.rectangle(frame, (0, 0), (width, 35), banner_color, -1)
-        status_text = (
-            f"ROADSENTINEL AUDIT: [INCIDENT FLAGGED] P(Accident)={accident_prob*100:.1f}%"
-            if is_alert
-            else f"ROADSENTINEL AUDIT: [SAFE TRAFFIC] P(Accident)={accident_prob*100:.1f}%"
-        )
+        status_text = f"ROADSENTINEL AUDIT: [{status}] P(Accident)={accident_prob*100:.1f}%"
         cv2.putText(frame, status_text, (15, 23), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (255, 255, 255), 2)
 
         out.write(frame)

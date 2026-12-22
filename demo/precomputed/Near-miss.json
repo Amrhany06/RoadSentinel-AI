@@ -1,23 +1,28 @@
 {
-  "accident_probability": 0.685,
-  "stage": "reasoned",
-  "triage_passed": true,
-  "sample_frame_path": "demo\\near-miss_frame.jpg",
-  "annotated_video_path": "demo/precomputed\\Near-miss_annotated.mp4",
+  "accident_probability": 0.0421,
+  "stage": "triage_only",
+  "triage_passed": false,
+  "sample_frame_path": "demo/near-miss_frame.jpg",
+  "annotated_video_path": "demo/precomputed/Near-miss_annotated.mp4",
   "telemetry": {
+    "is_static": false,
+    "vehicles_detected": 0,
     "avg_speed": 0.0,
-    "max_speed": 62.0,
-    "max_deceleration": 9.4,
+    "max_speed": 0.0,
+    "max_deceleration": 0.0,
     "trajectory_variance": 0.0,
-    "max_iou": 0.24
+    "max_iou": 0.0
   },
   "timings": {
-    "perception_sec": 4.333,
+    "perception_sec": 1.245,
     "triage_sec": 0.004,
-    "total_sec": 4.482
+    "total_sec": 1.511
   },
-  "severity_tier": 2,
-  "predicted_response_minutes": 8.8,
-  "explanation": "Abrupt emergency deceleration and evasive lane divergence detected. High proximity (IoU=0.24) without structural cabin deformation.",
-  "recommended_action": "ADVISORY LOGGED: Maintain automated optical surveillance. Issue caution advisory on roadside VMS."
+  "precomputed": {
+    "triage_model": "XGBoost",
+    "context": {
+      "weather": "clear",
+      "time_of_day": "day"
+    }
+  }
 }

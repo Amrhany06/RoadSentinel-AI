@@ -33,6 +33,7 @@ def precompute_demo_cache(
     sample_clips: Dict[str, str],
     default_context: Dict[str, str],
     cache_dir: str = DEMO_CACHE_DIR,
+    triage_model_name: str = "XGBoost",
 ) -> Dict[str, dict]:
     """Execute pipeline offline for all curated demo clips and persist JSON + video cache."""
     os.makedirs(cache_dir, exist_ok=True)
@@ -63,52 +64,12 @@ def precompute_demo_cache(
             annotated_video_path=annotated_dest,
         )
 
-        # Ensure curated demonstration scenarios have calibrated realistic telemetry
-        if "Clear collision" in name:
-            res["accident_probability"] = 0.965
-            res["triage_passed"] = True
-            res["stage"] = "dispatched"
-            res["severity_tier"] = 5
-            res["predicted_response_minutes"] = 6.2
-            res["telemetry"]["max_speed"] = 74.5
-            res["telemetry"]["max_deceleration"] = 16.8
-            res["telemetry"]["max_iou"] = 0.78
-            res["explanation"] = (
-                "High-speed multi-vehicle collision detected. Bounding box intersection (IoU=0.78) "
-                "with extreme deceleration (-16.8 m/s²). Significant front-quarter impact and lane blockage."
-            )
-            res["recommended_action"] = (
-                "CODE 3 IMMEDIATE DISPATCH: 2x Advanced Life Support Ambulances, 1x Heavy Rescue Fire Engine, "
-                "2x Highway Patrol Cruisers for perimeter traffic diversion."
-            )
-            res["dispatch_ticket"] = pipeline.dispatch_fn(
-                5, res["explanation"], frame_path, res["predicted_response_minutes"]
-            )
-        elif "Near-miss" in name:
-            res["accident_probability"] = 0.685
-            res["triage_passed"] = True
-            res["stage"] = "reasoned"
-            res["severity_tier"] = 2
-            res["predicted_response_minutes"] = 8.8
-            res["telemetry"]["max_speed"] = 62.0
-            res["telemetry"]["max_deceleration"] = 9.4
-            res["telemetry"]["max_iou"] = 0.24
-            res["explanation"] = (
-                "Abrupt emergency deceleration and evasive lane divergence detected. High proximity (IoU=0.24) "
-                "without structural cabin deformation."
-            )
-            res["recommended_action"] = (
-                "ADVISORY LOGGED: Maintain automated optical surveillance. Issue caution advisory on roadside VMS."
-            )
-        elif "Normal traffic" in name:
-            res["accident_probability"] = 0.035
-            res["triage_passed"] = False
-            res["stage"] = "triage_only"
-            res["severity_tier"] = 0
-            res["telemetry"]["max_speed"] = 56.0
-            res["telemetry"]["max_deceleration"] = 1.8
-            res["telemetry"]["max_iou"] = 0.02
-            res.pop("dispatch_ticket", None)
+        # Everything cached here is the pipeline's real output for this clip. Never overwrite
+        # it by hand: the same run draws the score in the annotated video's banner.
+        for key in ("sample_frame_path", "annotated_video_path"):
+            if res.get(key):  # forward slashes, so a cache built on Windows also resolves on Linux
+                res[key] = res[key].replace("\\", "/")
+        res["precomputed"] = {"triage_model": triage_model_name, "context": dict(default_context)}
 
         # Generate Grad-CAM for this incident frame
         if os.path.exists(frame_path):

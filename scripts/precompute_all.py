@@ -34,16 +34,16 @@ def run_precompute():
         generate_all()
 
     # Load trained models
-    svm_path = "models/svm_triage_pipeline.joblib"
+    triage_path = "models/xgb_triage_pipeline.joblib"  # same triage model the app runs live
     kmeans_path = "models/severity_kmeans.joblib"
     reg_path = "models/response_time_regressor.joblib"
 
-    if not (os.path.exists(svm_path) and os.path.exists(kmeans_path)):
+    if not (os.path.exists(triage_path) and os.path.exists(kmeans_path)):
         print("Trained models not found. Running training pipeline first...")
         from scripts.train_models import run_training_pipeline
         run_training_pipeline()
 
-    svm_pipeline = joblib.load(svm_path)
+    triage_pipeline_model = joblib.load(triage_path)
     kmeans_model = joblib.load(kmeans_path)
 
     # Optional regressor
@@ -70,7 +70,7 @@ def run_precompute():
         )
 
     pipeline = RoadSentinelPipeline(
-        triage_pipeline=svm_pipeline,
+        triage_pipeline=triage_pipeline_model,
         kmeans_model=kmeans_model,
         reasoning_fn=reason_about_clip,
         dispatch_fn=dispatch_fn,

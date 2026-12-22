@@ -272,23 +272,23 @@ DEMO_DIR = os.path.join(BASE_DIR, "demo")
 DATASET_DIR = os.path.join(BASE_DIR, "data", "accident_images")
 
 SAMPLE_CLIPS = {
-    "⚡ Fast Demo 01 | Highway Multi-Car Crash": {
+    "⚡ Fast Demo 01 | Simulated Collision (drawn animation)": {
         "file": os.path.join(DEMO_DIR, "clip_1.mp4"),
         "cache_id": "Clear collision",
         "type": "Clear collision",
-        "desc": "Severe high-speed multi-car impact. Rapid deceleration and vehicle intrusion.",
+        "desc": "Drawn animation of two vehicles colliding. Not real footage.",
     },
-    "⚡ Fast Demo 02 | Urban Avenue Evasive Swerve": {
+    "⚡ Fast Demo 02 | Simulated Near-Miss (drawn animation)": {
         "file": os.path.join(DEMO_DIR, "clip_2.mp4"),
         "cache_id": "Near-miss",
         "type": "Near-miss",
-        "desc": "Emergency heavy braking and lane swerve. High proximity without impact.",
+        "desc": "Drawn animation of a swerve without contact. Not real footage.",
     },
-    "⚡ Fast Demo 03 | Steady Highway Transit Flow": {
+    "⚡ Fast Demo 03 | Simulated Normal Traffic (drawn animation)": {
         "file": os.path.join(DEMO_DIR, "clip_3.mp4"),
         "cache_id": "Normal traffic",
         "type": "Normal traffic",
-        "desc": "Continuous baseline traffic vectors. Uniform velocity and safe headways.",
+        "desc": "Drawn animation of two vehicles passing normally. Not real footage.",
     },
     "🏍️ Real Video Crash #1 | High-Impact Crash (accident_000.mp4)": {
         "file": "data/motorcycle_accident_videos/train/train/accident_000.mp4",
@@ -329,11 +329,10 @@ SAMPLE_CLIPS = {
 }
 
 DATASET_SAMPLES = {
-    "Accident Scene 1 (Severe Impact)": "data/accident_images/test/Accident/test10_33.jpg",
-    "Accident Scene 2 (Highway Crash)": "data/accident_images/test/Accident/test12_13.jpg",
-    "Accident Scene 3 (Intersection Collision)": "data/accident_images/test/Accident/test13_22.jpg",
-    "Normal Traffic Scene 1 (Daylight Highway)": "data/accident_images/test/Non Accident/test10_22.jpg",
-    "Normal Traffic Scene 2 (Urban Roadway)": "data/accident_images/test/Non Accident/test11_22.jpg",
+    # Free-to-reuse photos; credits in demo/gallery/CREDITS.md
+    "Crash photo 1 | Car against a tree, Copenhagen": os.path.join(DEMO_DIR, "gallery", "car_crash_1.jpg"),
+    "Crash photo 2 | Damaged car on a tow ramp": os.path.join(DEMO_DIR, "gallery", "car_crash_airbags_deployed.jpg"),
+    "Crash photo 3 | Car wrecked in woodland": os.path.join(DEMO_DIR, "gallery", "car_collision_with_tree.jpg"),
 }
 
 # ---------------------------------------------------------------------------
@@ -514,12 +513,19 @@ with col_stream:
     annotated_video_path = None
     selected_img_bgr = None
 
+    def sync_result_to_feed(feed_key: str, cache_id: str | None = None) -> None:
+        """Never leave one feed's score on screen next to another feed's video or photo."""
+        if st.session_state.get("result_feed") != feed_key:
+            st.session_state.result_feed = feed_key
+            st.session_state.last_result = load_cached_result(cache_id) if cache_id else None
+
     if "CCTV Feeds" in mode:
         cctv_choice = st.selectbox("Select Active Surveillance Camera Feed", list(SAMPLE_CLIPS.keys()), index=0)
         st.session_state.selected_cctv_key = cctv_choice
         meta = SAMPLE_CLIPS[cctv_choice]
         raw_video_path = meta["file"]
         cache_id = meta["cache_id"]
+        sync_result_to_feed(cctv_choice, cache_id)
 
         st.caption(f"ℹ️ **Scenario Profile**: {meta['desc']}")
 
@@ -536,11 +542,12 @@ with col_stream:
 
         btn_analyze = st.button("⚡ AUDIT TELEMETRY & RUN PIPELINE", type="primary", use_container_width=True)
         if btn_analyze:
-            if cache_id:
+            cached = load_cached_result(cache_id) if cache_id else None
+            if cached and cached.get("precomputed", {}).get("context") == context:
                 try:
-                    res = load_cached_result(cache_id)
+                    res = cached
                     st.session_state.last_result = res
-                    st.toast(f"Audited {cctv_choice} (Zero-Latency Precomputed)", icon="⚡")
+                    st.toast(f"Audited {cctv_choice} (precomputed model output)", icon="⚡")
                 except Exception:
                     pipe = get_pipeline()
                     if pipe and os.path.exists(raw_video_path):
@@ -568,6 +575,12 @@ with col_stream:
 
             if ann_path and os.path.exists(ann_path):
                 st.video(ann_path)
+                pre = (last_res or {}).get("precomputed")
+                if pre:
+                    st.caption(
+                        f"⏱️ **Precomputed**: real {pre['triage_model']} output for this clip "
+                        f"({pre['context']['weather']}, {pre['context']['time_of_day']}), saved so it loads instantly."
+                    )
             elif raw_video_path and os.path.exists(raw_video_path):
                 st.video(raw_video_path)
             else:
@@ -579,9 +592,10 @@ with col_stream:
                 st.info("Select a camera feed above.")
 
     elif "Real Incident Photo" in mode:
-        st.info("Select a frame from the 989-frame accident image dataset (frames come from ~30 source videos):")
+        st.info("Real crash photos from Wikimedia Commons. The model never saw them in training, so expect misses.")
         img_choice = st.selectbox("Select Test Image Capture", list(DATASET_SAMPLES.keys()))
         img_path = DATASET_SAMPLES[img_choice]
+        sync_result_to_feed(img_choice)
 
         if os.path.exists(img_path):
             selected_img_bgr = cv2.imread(img_path)
@@ -597,12 +611,12 @@ with col_stream:
                 explanation = (
                     "Deep visual evidence confirms vehicle structural collision and wreckage in roadway."
                     if is_acc
-                    else "Clear roadway detected with uninterrupted vehicle passage."
+                    else "The model's score is below the 50% alert threshold. That is not proof that no crash happened."
                 )
                 action = (
                     "CODE 3 IMMEDIATE DISPATCH: 1x ALS Paramedic, 1x FDNY Rescue, 2x Traffic Units."
                     if is_acc
-                    else "No emergency response warranted. Roadway clear."
+                    else "No dispatch: score below the alert threshold."
                 )
 
                 t_id = None
@@ -622,7 +636,7 @@ with col_stream:
                         "avg_speed": 0.0,
                         "max_speed": 0.0,
                         "max_deceleration": 0.0,
-                        "max_iou": 0.74 if is_acc else 0.04,
+                        "max_iou": None,
                     },
                     "dispatch_ticket": {"ticket_id": t_id, "status": "DISPATCHED", "units_dispatched": "EMS-104, FDNY-Rescue"} if is_acc else None,
                     "gradcam_img": gradcam_rgb,
@@ -632,11 +646,12 @@ with col_stream:
 
         st.markdown("<br>", unsafe_allow_html=True)
         if selected_img_bgr is not None:
-            st.image(cv2.cvtColor(selected_img_bgr, cv2.COLOR_BGR2RGB), caption="Ground Truth Photographic Capture", use_container_width=True)
+            st.image(cv2.cvtColor(selected_img_bgr, cv2.COLOR_BGR2RGB), caption="Photo: Wikimedia Commons (credits in demo/gallery/CREDITS.md)", use_container_width=True)
 
     else:
         st.info("Upload any traffic MP4 video clip or JPG/PNG image:")
         up = st.file_uploader("Upload Traffic File", type=["mp4", "mov", "avi", "jpg", "jpeg", "png"])
+        sync_result_to_feed(f"upload:{up.file_id}" if up else "upload")
         if up:
             is_video = up.name.lower().endswith((".mp4", ".mov", ".avi"))
             ext = up.name.split('.')[-1]
@@ -676,7 +691,7 @@ with col_stream:
                             "stage": "dispatched" if is_acc else "triage_only",
                             "predicted_response_minutes": eta,
                             "explanation": "Visual assessment complete via fine-tuned ResNet-18 vision backbone.",
-                            "telemetry": {"is_static": True, "max_speed": 0.0, "max_deceleration": 0.0, "max_iou": 0.65 if is_acc else 0.02},
+                            "telemetry": {"is_static": True, "max_speed": 0.0, "max_deceleration": 0.0, "max_iou": None},
                             "dispatch_ticket": t,
                             "gradcam_img": gcam,
                             "orig_img": up_img,
@@ -695,7 +710,7 @@ with col_vision:
         display_gradcam = res["gradcam_img"]
     else:
         cctv_key = st.session_state.get("selected_cctv_key", list(SAMPLE_CLIPS.keys())[0])
-        cid = SAMPLE_CLIPS[cctv_key]["cache_id"] if cctv_key in SAMPLE_CLIPS else None
+        cid = SAMPLE_CLIPS[cctv_key]["cache_id"] if ("CCTV Feeds" in mode and cctv_key in SAMPLE_CLIPS) else None
         if cid:
             g_path = os.path.join(DEMO_CACHE_DIR, "gradcam", f"{cid}_gradcam.png")
             if os.path.exists(g_path):
@@ -742,6 +757,10 @@ tier = res.get("severity_tier", 1) if res else 0
 eta = res.get("predicted_response_minutes", 8.5) if res else 0.0
 tel = res.get("telemetry", {}) if res else {}
 is_static = tel.get("is_static", False)
+has_result = bool(res)
+is_precomputed = bool(res and res.get("precomputed"))
+no_vehicles = has_result and tel.get("vehicles_detected") == 0
+prob_text = f"{prob*100:.1f}%" if has_result else "—"
 
 with col_t1:
     st.markdown('<div style="font-size:0.78rem; font-weight:700; color:#94A3B8; text-transform:uppercase; letter-spacing:0.06em; margin-bottom:10px; font-family:\'JetBrains Mono\';">4-Stage Gated Pipeline</div>', unsafe_allow_html=True)
@@ -758,7 +777,7 @@ with col_t1:
                 1. PERCEIVE<br><span style="font-size:0.62rem; color:#94A3B8;">YOLOv8</span>
             </div>
             <div class="step-node {s2_style}">
-                2. TRIAGE<br><span style="font-size:0.62rem; color:#94A3B8;">ML P={prob*100:.1f}%</span>
+                2. TRIAGE<br><span style="font-size:0.62rem; color:#94A3B8;">ML P={prob_text}</span>
             </div>
             <div class="step-node {s3_style}">
                 3. REASON<br><span style="font-size:0.62rem; color:#94A3B8;">Tier {tier if is_incident else '0'}</span>
@@ -773,14 +792,14 @@ with col_t1:
 
     p_color = "#F87171" if is_incident else "#34D399"
     t_color = "#F87171" if tier >= 4 else ("#FBBF24" if is_incident else "#34D399")
-    t_label = f"TIER {tier}" if is_incident else "TIER 0 (SAFE)"
+    t_label = f"TIER {tier}" if is_incident else ("NO ALERT" if has_result else "—")
 
     st.markdown(
         f"""
         <div class="metric-grid">
             <div class="metric-panel">
-                <div class="metric-panel-num" style="color:{p_color};">{prob*100:.1f}%</div>
-                <div class="metric-panel-label">Crash Prob</div>
+                <div class="metric-panel-num" style="color:{p_color};">{prob_text}</div>
+                <div class="metric-panel-label">P(Accident){" · precomputed" if is_precomputed else ""}</div>
             </div>
             <div class="metric-panel">
                 <div class="metric-panel-num" style="color:{t_color}; font-size:1.35rem; line-height:1.9;">{t_label}</div>
@@ -813,7 +832,7 @@ with col_t2:
 
     k_col3, k_col4 = st.columns(2)
     with k_col3:
-        st.metric("Max Bounding Overlap", f"IoU: {tel.get('max_iou', 0.0):.2f}")
+        st.metric("Max Bounding Overlap", "N/A (Static)" if is_static else f"IoU: {tel.get('max_iou', 0.0):.2f}")
     with k_col4:
         st.metric("Kinematic State", "Static Frame" if is_static else "30 FPS Dynamic")
 
@@ -852,15 +871,22 @@ with col_t3:
             unsafe_allow_html=True,
         )
     else:
+        if not has_result:
+            card = ("NO RESULT YET", "WAITING", "Run an audit to score this feed.")
+        elif no_vehicles:
+            card = ("NO VEHICLES DETECTED", "NOT ASSESSED",
+                    "YOLOv8 found no vehicles, so the score only reflects empty motion data. It says nothing about whether the road is safe.")
+        else:
+            card = ("NO ALERT", "BELOW 50%", "The score is below the alert threshold, so no ticket was created.")
         st.markdown(
             f"""
-            <div class="ticket-safe-card">
+            <div class="ticket-safe-card" style="background:#0F172A; border-color:#334155;">
                 <div style="display:flex; justify-content:space-between; align-items:center;">
-                    <span style="font-family:'JetBrains Mono'; font-weight:800; color:#6EE7B7; font-size:1.0rem;">SAFE TRAFFIC CLEARANCE</span>
-                    <span style="background:rgba(16,185,129,0.2); color:#34D399; border:1px solid #10B981; padding:3px 8px; border-radius:6px; font-weight:700; font-size:0.72rem; font-family:'JetBrains Mono';">ROADS SAFE</span>
+                    <span style="font-family:'JetBrains Mono'; font-weight:800; color:#CBD5E1; font-size:1.0rem;">{card[0]}</span>
+                    <span style="color:#94A3B8; border:1px solid #475569; padding:3px 8px; border-radius:6px; font-weight:700; font-size:0.72rem; font-family:'JetBrains Mono';">{card[1]}</span>
                 </div>
                 <div style="font-size:0.78rem; color:#94A3B8; margin-top:6px;">
-                    Continuous vehicle movement · No hazardous collision indicators.
+                    {card[2]}
                 </div>
             </div>
             """,

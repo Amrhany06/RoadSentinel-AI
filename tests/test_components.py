@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import sys
+import tempfile
 import unittest
 import numpy as np
 import pandas as pd
@@ -15,8 +16,34 @@ from src.features import engineer_motion_features, iou_overlap_features, summari
 from src.preprocessing import ALL_FEATURE_COLS, build_preprocessor, split_first
 from src.reasoning_agent import reason_about_clip
 
+BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+
 
 class TestRoadSentinelComponents(unittest.TestCase):
+    def test_cached_demo_scores_are_model_output(self):
+        """Every score shown by Fast Demo must equal what the triage model gives for that clip."""
+        import joblib
+        from src.pipeline import RoadSentinelPipeline
+        from src.precompute import load_cached_result
+
+        models = os.path.join(BASE_DIR, "models")
+        pipe = RoadSentinelPipeline(
+            triage_pipeline=joblib.load(os.path.join(models, "xgb_triage_pipeline.joblib")),
+            kmeans_model=joblib.load(os.path.join(models, "severity_kmeans.joblib")),
+            reasoning_fn=lambda *_: {"severity_tier": 1},
+            dispatch_fn=lambda **_: {},
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            for name, clip in {"Clear collision": "clip_1", "Near-miss": "clip_2", "Normal traffic": "clip_3"}.items():
+                cached = load_cached_result(name)
+                live = pipe.run(
+                    os.path.join(BASE_DIR, "demo", f"{clip}.mp4"), cached["precomputed"]["context"],
+                    sample_frame_path=os.path.join(tmp, "f.jpg"), render_annotated=False,
+                )
+                self.assertAlmostEqual(cached["accident_probability"], live["accident_probability"], places=3)
+                self.assertEqual(cached["telemetry"], live["telemetry"])
+                self.assertNotIn("\\", cached["annotated_video_path"])
+
     def test_feature_engineering_motion(self):
         tracks = pd.DataFrame([
             {"frame": 0, "track_id": 1, "x": 100, "y": 100, "w": 50, "h": 30},
