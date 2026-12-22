@@ -3,7 +3,8 @@ ultralytics>=8.2.0
 opencv-python-headless>=4.9.0
 numpy
 pandas
-scikit-learn
+# models/*.joblib are pickled with these exact versions; retrain (scripts/train_models.py) before changing them.
+scikit-learn==1.9.0
 matplotlib
 seaborn
 streamlit
@@ -15,7 +16,7 @@ kagglehub
 anthropic
 pillow
 joblib
-xgboost
+xgboost==3.4.1
 shap
 torch
 torchvision
