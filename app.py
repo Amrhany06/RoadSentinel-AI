@@ -1035,43 +1035,22 @@ with col_db:
         st.info("No active emergency CAD tickets logged yet. Audit an incident to trigger autonomous ticketing.")
 
 # ===========================================================================
-# 6. COLLAPSIBLE SYSTEM DIAGNOSTICS & RETRAINING PANEL
+# 6. COLLAPSIBLE SYSTEM DIAGNOSTICS PANEL
 # ===========================================================================
 st.markdown("<br>", unsafe_allow_html=True)
-with st.expander("⚙️ System Health Diagnostics, Model Integrity & Batch Retraining"):
-    c_diag1, c_diag2 = st.columns(2)
-    with c_diag1:
-        st.markdown("##### Model Artifact Status")
-        for m_file in [
-            "accident_resnet18.pth",
-            "xgb_triage_pipeline.joblib",
-            "svm_triage_pipeline.joblib",
-            "rf_triage_pipeline.joblib",
-            "severity_kmeans.joblib",
-            "response_time_regressor.joblib",
-            "hotspot_kmeans.joblib",
-        ]:
-            fpath = os.path.join(MODELS_DIR, m_file)
-            exists = os.path.exists(fpath)
-            icon = "🟢" if exists else "🔴"
-            sz = f"({os.path.getsize(fpath)/1024:.1f} KB)" if exists else ""
-            st.markdown(f"{icon} `{m_file}` {sz}")
-
-    with c_diag2:
-        st.markdown("##### Retraining & Precomputation Runners")
-        if st.button("🔄 Retrain All Models & Deep Vision Backbone", use_container_width=True):
-            with st.spinner("Retraining ResNet-18, SVM, RF, XGBoost, and updating figures..."):
-                from scripts.train_vision_classifier import train_accident_classifier
-                from scripts.train_models import run_training_pipeline
-                train_accident_classifier()
-                run_training_pipeline()
-                st.cache_resource.clear()
-                st.success("All models successfully retrained and metrics updated!")
-                st.rerun()
-
-        if st.button("⚡ Rebuild Precomputed Demo Cache", use_container_width=True):
-            from scripts.precompute_all import run_precompute
-            with st.spinner("Executing precomputation cache rebuild..."):
-                run_precompute()
-                st.success("Precomputed demo cache successfully updated!")
-                st.rerun()
+with st.expander("⚙️ System Health Diagnostics & Model Integrity"):
+    st.markdown("##### Model Artifact Status")
+    for m_file in [
+        "accident_resnet18.pth",
+        "xgb_triage_pipeline.joblib",
+        "svm_triage_pipeline.joblib",
+        "rf_triage_pipeline.joblib",
+        "severity_kmeans.joblib",
+        "response_time_regressor.joblib",
+        "hotspot_kmeans.joblib",
+    ]:
+        fpath = os.path.join(MODELS_DIR, m_file)
+        exists = os.path.exists(fpath)
+        icon = "🟢" if exists else "🔴"
+        sz = f"({os.path.getsize(fpath)/1024:.1f} KB)" if exists else ""
+        st.markdown(f"{icon} `{m_file}` {sz}")
