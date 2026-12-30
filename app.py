@@ -727,7 +727,9 @@ with col_vision:
         st.markdown(
             r"""
             <div style="background:#0F172A; border:1px solid #1E293B; border-radius:8px; padding:12px 14px; font-size:0.80rem; color:#94A3B8; line-height:1.5;">
-                <b style="color:#38BDF8;">Explainable Deep Vision:</b> Gradient-weighted Class Activation Mapping computes \(\alpha_k^c = \frac{1}{Z}\sum_i\sum_j \frac{\partial Y^c}{\partial A_{i,j}^k}\) on the final ResNet-18 convolutional layer (<code>layer4[-1]</code>), localizing the exact spatial receptive field that drove the neural crash classification.
+
+            <b style="color:#38BDF8;">Explainable Deep Vision:</b> Gradient-weighted Class Activation Mapping computes $\alpha_k^c = \frac{1}{Z}\sum_i\sum_j \frac{\partial Y^c}{\partial A_{i,j}^k}$ on the final ResNet-18 convolutional layer (<code>layer4[-1]</code>), localizing the exact spatial receptive field that drove the neural crash classification.
+
             </div>
             """,
             unsafe_allow_html=True,
