@@ -1,0 +1,4 @@
+# The page is styled for a dark background in app.py, so Streamlit's own text and widgets must be dark too.
+# Without this, visitors whose browser is in light mode get dark labels on a dark page.
+[theme]
+base = "dark"
